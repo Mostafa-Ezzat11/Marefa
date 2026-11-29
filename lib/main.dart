@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
-import 'features/instructor_cources/screens/instructor_courses_screen.dart';
-import 'package:marefa/student/views/home_view.dart';
-import 'package:marefa/student/views/main_shell_view.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
-void main() {
-  runApp(Marefa());
+import 'package:marefa/onboarding/splash_view.dart';
+import 'firebase_options.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+
+  await Hive.openBox('settings');
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(const Marefa());
 }
 
 class Marefa extends StatelessWidget {
@@ -14,17 +25,11 @@ class Marefa extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-
-      theme: ThemeData(fontFamily: 'OpenSans'),
-      home: InstructorCoursesScreen(), //Scaffold(
-      //   body: PaymentSuccessfulView(),
-      //   // body: Center(
-      //   //   child: Text(
-      //   //     'Welcome my team ✌️',
-      //   //     style: TextStyle(fontSize: 25),
-      //   //   ),
-      //   // ),
-      // ),
+      theme: ThemeData(
+        fontFamily: 'OpenSans',
+        scaffoldBackgroundColor: Colors.white,
+      ),
+      home: SplashView(),
     );
   }
 }
