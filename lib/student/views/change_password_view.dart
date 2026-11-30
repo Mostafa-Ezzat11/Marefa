@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
-const _green = Color(0xff2e6b3e);
-const _fill = Color(0xFFF5EFE6);
-const _border = Color(0xFFE6DCCB);
-const _red = Color(0xffb3363b);
+import 'package:marefa/constants.dart';
 
 class ChangePasswordView extends StatefulWidget {
   const ChangePasswordView({super.key});
@@ -73,7 +69,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Password changed successfully!'),
-          backgroundColor: _green,
+          backgroundColor: AppColors.primaryDarkColor,
         ),
       );
 
@@ -105,13 +101,19 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: _red),
+          SnackBar(
+            content: Text(message),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: _red),
+          SnackBar(
+            content: Text('Error: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -150,26 +152,30 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
             decoration: InputDecoration(
               hintText: 'Enter $label',
               filled: true,
-              fillColor: _fill,
+              fillColor: AppColors.borderColor,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 14,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _border),
+                borderSide: const BorderSide(
+                  color: AppColors.borderColor,
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _green),
+                borderSide: const BorderSide(
+                  color: AppColors.primaryDarkColor,
+                ),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _red),
+                borderSide: const BorderSide(color: Colors.red),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _red),
+                borderSide: const BorderSide(color: Colors.red),
               ),
               suffixIcon: IconButton(
                 onPressed: toggleVisibility,
@@ -197,10 +203,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
         elevation: 0,
         title: Text(
           'Change password',
-          style: GoogleFonts.lora(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -296,7 +299,7 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _changePassword,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _green,
+                      backgroundColor: AppColors.primaryDarkColor,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

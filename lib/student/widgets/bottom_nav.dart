@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 
-class BottomNav extends StatelessWidget {
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  const BottomNav({
+class BottomNavBar extends StatelessWidget {
+  const BottomNavBar({
     super.key,
-    required this.index,
-    required this.onChanged,
+    required this.currentIndex,
+    required this.onTap,
   });
 
-  static const items = ['Home', 'My Courses', 'Wishlist', 'Profile'];
+  final int currentIndex;
+  final ValueChanged<int> onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -25,50 +23,37 @@ class BottomNav extends StatelessWidget {
           top: BorderSide(color: Color(0xFFD0D0CC), width: 1),
         ),
       ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (i) {
-              final selected = i == index;
-
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(i),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primaryColor
-                            : const Color(0xFFD0D0CC),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      items[i],
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: selected
-                            ? AppColors.primaryColor
-                            : Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ),
+      child: BottomNavigationBar(
+        currentIndex: currentIndex,
+        onTap: onTap,
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+        selectedItemColor: AppColors.orangeColor,
+        unselectedItemColor: AppColors.primaryDarkColor,
+        selectedFontSize: 12,
+        unselectedFontSize: 12,
+        selectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
         ),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home_rounded),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.menu_book_outlined),
+            label: 'My Courses',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.favorite_border_rounded),
+            label: 'Wishlist',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline_rounded),
+            label: 'Profile',
+          ),
+        ],
       ),
     );
   }

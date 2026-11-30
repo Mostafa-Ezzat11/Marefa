@@ -17,7 +17,12 @@ class SearchView extends StatefulWidget {
 }
 
 class _SearchViewState extends State<SearchView> {
-  static const List<String> _filters = ['All', 'Free', 'Paid', 'Favorite'];
+  static const List<String> _filters = [
+    'All',
+    'Free',
+    'Paid',
+    'Favorite',
+  ];
 
   final CourseService _courseService = CourseService();
 
@@ -124,20 +129,30 @@ class _SearchViewState extends State<SearchView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              child: HomeSearchBar(
-                controller: _controller,
-                showFilterIcon: true,
-                onChanged: (value) {
-                  setState(() {
-                    _query = value;
-                  });
-                },
+              padding: const EdgeInsets.fromLTRB(0, 16, 7, 16),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  SizedBox(width: 16),
+                  Expanded(
+                    child: HomeSearchBar(
+                      controller: _controller,
+                      showFilterIcon: true,
+                      onChanged: (value) {
+                        setState(() {
+                          _query = value;
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -160,7 +175,3 @@ class _SearchViewState extends State<SearchView> {
     );
   }
 }
-
-
-//Important:
-//1- add favorite to the course by student hive
