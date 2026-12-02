@@ -1,6 +1,11 @@
 import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:marefa/general%20pages/services/auth_service.dart';
 import 'package:marefa/onboarding/onboarding1.dart';
+import 'package:marefa/student/views/student_main_view.dart';
+import 'package:marefa/teacher/views/teacher_main_view.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -15,6 +20,8 @@ class _SplashViewState extends State<SplashView>
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
 
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
@@ -24,35 +31,102 @@ class _SplashViewState extends State<SplashView>
       duration: const Duration(milliseconds: 1200),
     );
 
-    _slideAnimation =
-        Tween<Offset>(
-          begin: const Offset(0, 1.5),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: Curves.easeOutCubic,
-          ),
-        );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 1.5),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
-    _fadeAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
-    );
+    _fadeAnimation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
 
     _controller.forward();
 
-    Timer(const Duration(seconds: 4), () {
+    _timer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      _checkLogin();
+    });
+  }
+
+  Future<void> _checkLogin() async {
+    try {
+      final User? user = await AuthService.instance.restoreSession();
+
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => Onboarding1()),
+      if (user == null) {
+        _goToOnboarding();
+        return;
+      }
+
+      await user.reload();
+
+      if (!mounted) return;
+
+      final currentUser = FirebaseAuth.instance.currentUser;
+
+      if (currentUser == null) {
+        _goToOnboarding();
+        return;
+      }
+
+      // Check email verification for email/password accounts.
+      final isEmailPasswordUser = currentUser.providerData.any(
+        (provider) => provider.providerId == 'password',
       );
-    });
+
+      if (isEmailPasswordUser && !currentUser.emailVerified) {
+        await AuthService.instance.logout();
+
+        if (!mounted) return;
+
+        _goToOnboarding();
+        return;
+      }
+
+      // Get user role from Firestore.
+      final role = await AuthService.instance.getUserRole(currentUser.uid);
+
+      if (!mounted) return;
+
+      if (role == 'student') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => StudentMainView()),
+        );
+      } else if (role == 'teacher') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => TeacherMainView()),
+        );
+      } else {
+        await AuthService.instance.logout();
+
+        if (!mounted) return;
+
+        _goToOnboarding();
+      }
+    } catch (e) {
+      debugPrint('Splash authentication error: $e');
+
+      if (!mounted) return;
+
+      // Don't automatically log out on temporary errors.
+      _goToOnboarding();
+    }
+  }
+
+  void _goToOnboarding() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => Onboarding1()),
+    );
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -60,7 +134,7 @@ class _SplashViewState extends State<SplashView>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xff297253),
+      backgroundColor: const Color(0xff297253),
       body: Center(
         child: SlideTransition(
           position: _slideAnimation,

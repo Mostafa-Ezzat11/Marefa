@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/student/models/course_file_model.dart';
 import 'package:marefa/student/models/lesson_model.dart';
 import 'package:marefa/student/services/course_service.dart';
 import 'package:marefa/student/widgets/lesson_card.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 class CourseVideosView extends StatefulWidget {
   const CourseVideosView({

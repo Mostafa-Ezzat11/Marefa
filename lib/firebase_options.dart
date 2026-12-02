@@ -67,6 +67,7 @@ class DefaultFirebaseOptions {
     iosClientId: '802161278448-tfv37sh0dgrstn2nefm3i7mn2qaoj53f.apps.googleusercontent.com',
     iosBundleId: 'com.example.marefa',
   );
+
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyBa4sX4AA0jJ_QudRnnxq4aGymwXnMIqJo',
     appId: '1:802161278448:ios:c408789bbb6054e7d1f135',

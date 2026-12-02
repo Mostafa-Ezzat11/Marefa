@@ -99,7 +99,10 @@ class _MyCoursesPageState extends State<MyCoursesPage> {
   }
 }
 
+
+
 // ---------- Course card + progress bar ----------
+
 
 class CourseItem extends StatelessWidget {
   final MyCourse course;
@@ -129,7 +132,9 @@ class CourseItem extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
+
               const SizedBox(width: 12),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,6 +146,7 @@ class CourseItem extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+
                     const SizedBox(height: 2),
                     Text(
                       'Progress: $percent%',
@@ -152,7 +158,9 @@ class CourseItem extends StatelessWidget {
             ],
           ),
         ),
+
         const SizedBox(height: 8),
+
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(

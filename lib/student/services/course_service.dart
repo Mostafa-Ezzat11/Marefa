@@ -37,12 +37,8 @@ class CourseService {
           id: (data['id'] as num?)?.toInt() ?? int.tryParse(doc.id) ?? 0,
           title: data['title'] ?? '',
           duration: data['duration'] ?? '',
-          videoUrl: data['videoUrl'], // <-- الجديد
         );
       }).toList();
-
-      // الترتيب بالـ id هنا بدل orderBy في Firestore (أضمن، ومش بيحتاج index)
-      lessons.sort((a, b) => a.id.compareTo(b.id)); // <-- الجديد
 
       // Fetch files from the course_files collection.
       final filesSnapshot = await _firestore

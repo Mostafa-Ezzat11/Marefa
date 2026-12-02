@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/student/models/course.dart';
 import 'package:marefa/student/services/course_service.dart';
+import 'package:marefa/student/services/favorite_service.dart';
 import 'package:marefa/student/widgets/course_card.dart';
 import 'package:marefa/student/widgets/filter_chip_bar.dart';
 import 'package:marefa/student/widgets/home_search_bar.dart';
@@ -20,6 +21,7 @@ class _SearchViewState extends State<SearchView> {
   static const List<String> _filters = ['All', 'Free', 'Paid', 'Favorite'];
 
   final CourseService _courseService = CourseService();
+  final FavoriteService _favoriteService = FavoriteService();
 
   late final TextEditingController _controller;
 
@@ -46,7 +48,8 @@ class _SearchViewState extends State<SearchView> {
 
   // ================= SEARCH & FILTER =================
 
-  List<Course> _getResults(List<Course> allCourses) {
+
+  List<Course> _getResults(List<Course> allCourses, Set<String> favoriteIds) {
     final query = _query.trim().toLowerCase();
 
     final matches = allCourses.where((course) {
@@ -56,7 +59,7 @@ class _SearchViewState extends State<SearchView> {
     return switch (_filterIndex) {
       1 => matches.where((course) => course.price == 0).toList(),
       2 => matches.where((course) => course.price > 0).toList(),
-      3 => matches.where((course) => course.isFavorite).toList(),
+      3 => matches.where((course) => favoriteIds.contains(course.id)).toList(),
       _ => matches,
     };
   }
@@ -67,12 +70,12 @@ class _SearchViewState extends State<SearchView> {
     return FutureBuilder<List<Course>>(
       future: _coursesFuture,
       builder: (context, snapshot) {
-        // Loading
+        // Loading courses
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        // Error
+        // Courses error
         if (snapshot.hasError) {
           return Center(
             child: Column(
@@ -94,25 +97,43 @@ class _SearchViewState extends State<SearchView> {
 
         final allCourses = snapshot.data ?? [];
 
-        final results = _getResults(allCourses);
+        // Listen to Firebase favorites
+        return StreamBuilder<List<String>>(
+          stream: _favoriteService.watchFavoriteCourseIds(),
+          builder: (context, favoriteSnapshot) {
+            // Loading favorites
+            if (favoriteSnapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-        // Empty
-        if (results.isEmpty) {
-          return const Center(
-            child: Text(
-              'No courses found',
-              style: TextStyle(color: AppColors.primaryDarkColor),
-            ),
-          );
-        }
+            // Favorites error
+            if (favoriteSnapshot.hasError) {
+              return const Center(child: Text('Failed to load favorites'));
+            }
 
-        // Success
-        return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          itemCount: results.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (_, index) {
-            return CourseCard(course: results[index]);
+            final favoriteIds = (favoriteSnapshot.data ?? []).toSet();
+
+            final results = _getResults(allCourses, favoriteIds);
+
+            // Empty results
+            if (results.isEmpty) {
+              return const Center(
+                child: Text(
+                  'No courses found',
+                  style: TextStyle(color: AppColors.primaryDarkColor),
+                ),
+              );
+            }
+
+            // Success
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              itemCount: results.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, index) {
+                return CourseCard(course: results[index]);
+              },
+            );
           },
         );
       },
@@ -124,20 +145,30 @@ class _SearchViewState extends State<SearchView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              child: HomeSearchBar(
-                controller: _controller,
-                showFilterIcon: true,
-                onChanged: (value) {
-                  setState(() {
-                    _query = value;
-                  });
-                },
+              padding: const EdgeInsets.fromLTRB(0, 16, 7, 16),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: HomeSearchBar(
+                      controller: _controller,
+                      showFilterIcon: true,
+                      onChanged: (value) {
+                        setState(() {
+                          _query = value;
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -160,7 +191,3 @@ class _SearchViewState extends State<SearchView> {
     );
   }
 }
-
-
-//Important:
-//1- add favorite to the course by student hive

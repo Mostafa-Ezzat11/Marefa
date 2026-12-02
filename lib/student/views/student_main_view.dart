@@ -25,9 +25,9 @@ class _StudentMainViewState extends State<StudentMainView> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: navIndex, children: pages),
-      bottomNavigationBar: BottomNav(
-        index: navIndex,
-        onChanged: (i) => setState(() => navIndex = i),
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: navIndex,
+        onTap: (i) => setState(() => navIndex = i),
       ),
     );
   }
