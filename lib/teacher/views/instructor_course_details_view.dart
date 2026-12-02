@@ -1,17 +1,254 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+
 import 'package:marefa/constants.dart';
 import 'package:marefa/teacher/widgets/course_action_button.dart';
+
 import '../models/instructor_course_model.dart';
 import '../models/course_enums.dart';
+import '../services/course_firestore_service.dart';
+import '../providers/course_creation_provider.dart';
 import '../widgets/course_status_chip.dart';
 
-class InstructorCourseDetailsview extends StatelessWidget {
+import 'course_video_view.dart';
+import 'add_course_basic_info_view.dart';
+
+class InstructorCourseDetailsview extends StatefulWidget {
   final InstructorCourseModel course;
 
-  const InstructorCourseDetailsview({
-    super.key,
-    required this.course,
-  });
+  const InstructorCourseDetailsview({super.key, required this.course});
+
+  @override
+  State<InstructorCourseDetailsview> createState() =>
+      InstructorCourseDetailsviewState();
+}
+
+class InstructorCourseDetailsviewState
+    extends State<InstructorCourseDetailsview> {
+  late Future<List<_CourseSectionData>> sectionsFuture;
+
+  late CourseStatus _currentStatus;
+
+  bool _isEditing = false;
+  bool _isMovingToDraft = false;
+
+  final CourseFirestoreService _courseService = CourseFirestoreService();
+
+  @override
+  void initState() {
+    super.initState();
+
+    _currentStatus = widget.course.status;
+    sectionsFuture = _getCourseSections();
+  }
+
+  // Get sections and lessons from Firestore
+  Future<List<_CourseSectionData>> _getCourseSections() async {
+    final courseRef = FirebaseFirestore.instance
+        .collection('instructor_courses')
+        .doc(widget.course.id);
+
+    final sectionsSnapshot = await courseRef
+        .collection('sections')
+        .orderBy('orderIndex')
+        .get();
+
+    List<_CourseSectionData> sections = [];
+
+    for (var sectionDoc in sectionsSnapshot.docs) {
+      final lessonsSnapshot = await sectionDoc.reference
+          .collection('lessons')
+          .orderBy('orderIndex')
+          .get();
+
+      List<_CourseLessonData> lessons = [];
+
+      for (var lessonDoc in lessonsSnapshot.docs) {
+        final data = lessonDoc.data();
+
+        lessons.add(
+          _CourseLessonData(
+            title: data['title'] ?? '',
+            contentType: data['contentType'] ?? '',
+            videoUrl: data['contentUrl'] ?? '',
+          ),
+        );
+      }
+
+      final sectionData = sectionDoc.data();
+
+      sections.add(
+        _CourseSectionData(title: sectionData['title'] ?? '', lessons: lessons),
+      );
+    }
+
+    return sections;
+  }
+
+  // Open lesson video
+  void _openLessonVideo(_CourseLessonData lesson) {
+    if (lesson.contentType != LessonContentType.video.name) {
+      return;
+    }
+
+    if (lesson.videoUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video link is not available')),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            CourseVideoView(videoUrl: lesson.videoUrl, title: lesson.title),
+      ),
+    );
+  }
+
+  // Open edit course flow
+  Future<void> _editCourse() async {
+    if (_isEditing) return;
+
+    setState(() {
+      _isEditing = true;
+    });
+
+    try {
+      // Get the complete course with sections and lessons.
+      final fullCourse = await _courseService.getCourseById(widget.course.id);
+
+      if (!mounted) return;
+
+      if (fullCourse == null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Course not found.')));
+        return;
+      }
+
+      // Initialize provider in edit mode with the existing course.
+      final courseProvider = CourseCreationProvider();
+      courseProvider.initializeForEdit(fullCourse);
+
+      // Open the same course creation flow in edit mode.
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) {
+            return ChangeNotifierProvider.value(
+              value: courseProvider,
+              child: AddCourseBasicInfoview(initialCourse: fullCourse),
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to load course: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isEditing = false;
+        });
+      }
+    }
+  }
+
+  // Move published course to draft
+  Future<void> _moveToDraft() async {
+    if (_currentStatus != CourseStatus.published || _isMovingToDraft) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Move to Draft?'),
+          content: const Text(
+            'This course will no longer be available to students. '
+            'You can edit it and submit it for review later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primaryDarkColor,
+              ),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryColor,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Move to Draft',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isMovingToDraft = true;
+    });
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('instructor_courses')
+          .doc(widget.course.id)
+          .update({
+            'status': CourseStatus.draft.name,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+
+      if (!mounted) return;
+
+      setState(() {
+        _currentStatus = CourseStatus.draft;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Course moved to Draft successfully.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to move course to Draft: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isMovingToDraft = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,27 +265,52 @@ class InstructorCourseDetailsview extends StatelessWidget {
 
               Padding(
                 padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildCourseInfo(),
+                child: FutureBuilder<List<_CourseSectionData>>(
+                  future: sectionsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
 
-                    const SizedBox(height: 22),
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Text('Failed to load course content.'),
+                      );
+                    }
 
-                    _buildStatistics(),
+                    final sections = snapshot.data ?? [];
 
-                    const SizedBox(height: 24),
+                    final lessonsCount = sections.fold<int>(
+                      0,
+                      (total, section) => total + section.lessons.length,
+                    );
 
-                    _buildDescription(),
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildCourseInfo(lessonsCount),
 
-                    const SizedBox(height: 24),
+                        const SizedBox(height: 22),
 
-                    _buildCourseContent(),
+                        _buildStatistics(sections),
 
-                    const SizedBox(height: 25),
+                        const SizedBox(height: 24),
 
-                    _buildButtons(context),
-                  ],
+                        _buildDescription(),
+
+                        const SizedBox(height: 24),
+
+                        _buildCourseContent(sections),
+
+                        const SizedBox(height: 25),
+
+                        _buildButtons(context),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
@@ -61,10 +323,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
   // Header
   Widget _buildHeader(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           IconButton(
@@ -103,12 +362,12 @@ class InstructorCourseDetailsview extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child:
-          course.thumbnailUrl != null &&
-              course.thumbnailUrl!.isNotEmpty
+          widget.course.thumbnailUrl != null &&
+              widget.course.thumbnailUrl!.isNotEmpty
           ? ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.network(
-                course.thumbnailUrl!,
+                widget.course.thumbnailUrl!,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return _buildImagePlaceholder();
@@ -130,12 +389,12 @@ class InstructorCourseDetailsview extends StatelessWidget {
   }
 
   // Course information
-  Widget _buildCourseInfo() {
+  Widget _buildCourseInfo(int lessonsCount) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          course.title,
+          widget.course.title,
           style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.bold,
@@ -146,26 +405,23 @@ class InstructorCourseDetailsview extends StatelessWidget {
         const SizedBox(height: 8),
 
         Text(
-          '${course.category}  •  '
+          '${widget.course.category}  •  '
           '${_getLevelName()}  •  '
-          '${course.lessonsCount} lessons',
-          style: const TextStyle(
-            fontSize: 12,
-            color: Color(0xFF85877D),
-          ),
+          '$lessonsCount lessons',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF85877D)),
         ),
 
         const SizedBox(height: 12),
 
-        CourseStatusChip(status: course.status),
+        CourseStatusChip(status: _currentStatus),
       ],
     );
   }
 
   String _getLevelName() {
-    if (course.level == CourseLevel.beginner) {
+    if (widget.course.level == CourseLevel.beginner) {
       return 'Beginner';
-    } else if (course.level == CourseLevel.intermediate) {
+    } else if (widget.course.level == CourseLevel.intermediate) {
       return 'Intermediate';
     } else {
       return 'Advanced';
@@ -173,13 +429,19 @@ class InstructorCourseDetailsview extends StatelessWidget {
   }
 
   // Statistics
-  Widget _buildStatistics() {
+  Widget _buildStatistics(List<_CourseSectionData> sections) {
+    int lessonsCount = 0;
+
+    for (var section in sections) {
+      lessonsCount += section.lessons.length;
+    }
+
     return Row(
       children: [
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.people_outline,
-            value: course.studentsCount.toString(),
+            value: widget.course.studentsCount.toString(),
             title: 'Students',
           ),
         ),
@@ -189,7 +451,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.play_lesson_outlined,
-            value: course.lessonsCount.toString(),
+            value: lessonsCount.toString(),
             title: 'Lessons',
           ),
         ),
@@ -199,7 +461,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.folder_outlined,
-            value: course.sectionsCount.toString(),
+            value: sections.length.toString(),
             title: 'Sections',
           ),
         ),
@@ -213,10 +475,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
     required String title,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 17,
-        horizontal: 5,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 5),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFEFA),
         borderRadius: BorderRadius.circular(14),
@@ -242,10 +501,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 10,
-              color: Color(0xFF85877D),
-            ),
+            style: const TextStyle(fontSize: 10, color: Color(0xFF85877D)),
           ),
         ],
       ),
@@ -269,9 +525,9 @@ class InstructorCourseDetailsview extends StatelessWidget {
         const SizedBox(height: 10),
 
         Text(
-          course.description.isEmpty
+          widget.course.description.isEmpty
               ? 'No description added yet.'
-              : course.description,
+              : widget.course.description,
           style: const TextStyle(
             fontSize: 13,
             height: 1.7,
@@ -310,7 +566,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
               ),
 
               Text(
-                course.displayPrice,
+                widget.course.displayPrice,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -325,7 +581,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
   }
 
   // Sections and lessons
-  Widget _buildCourseContent() {
+  Widget _buildCourseContent(List<_CourseSectionData> sections) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -340,7 +596,7 @@ class InstructorCourseDetailsview extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        if (course.sections.isEmpty)
+        if (sections.isEmpty)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
@@ -351,14 +607,11 @@ class InstructorCourseDetailsview extends StatelessWidget {
             ),
             child: const Text(
               'No sections or lessons added yet.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Color(0xFF85877D),
-              ),
+              style: TextStyle(fontSize: 12, color: Color(0xFF85877D)),
             ),
           )
         else
-          for (var section in course.sections)
+          for (var section in sections)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 10),
@@ -385,49 +638,47 @@ class InstructorCourseDetailsview extends StatelessWidget {
                   if (section.lessons.isEmpty)
                     const Text(
                       'No lessons in this section.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF85877D),
-                      ),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF85877D)),
                     ),
 
                   for (var lesson in section.lessons)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          Icon(
-                            lesson.contentType ==
-                                    LessonContentType.video
-                                ? Icons.play_circle_outline
-                                : Icons.description_outlined,
-                            color: AppColors.primaryColor,
-                            size: 20,
-                          ),
+                      child: InkWell(
+                        onTap: () => _openLessonVideo(lesson),
+                        child: Row(
+                          children: [
+                            Icon(
+                              lesson.contentType == LessonContentType.video.name
+                                  ? Icons.play_circle_outline
+                                  : Icons.description_outlined,
+                              color: AppColors.primaryColor,
+                              size: 20,
+                            ),
 
-                          const SizedBox(width: 10),
+                            const SizedBox(width: 10),
 
-                          Expanded(
-                            child: Text(
-                              lesson.title,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.largeTextColor,
+                            Expanded(
+                              child: Text(
+                                lesson.title,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.largeTextColor,
+                                ),
                               ),
                             ),
-                          ),
 
-                          Text(
-                            lesson.contentType ==
-                                    LessonContentType.video
-                                ? 'Video'
-                                : 'Document',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF85877D),
+                            Text(
+                              lesson.contentType == LessonContentType.video.name
+                                  ? 'Video'
+                                  : 'Document',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFF85877D),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                 ],
@@ -438,16 +689,50 @@ class InstructorCourseDetailsview extends StatelessWidget {
   }
 
   // Action buttons
-
   Widget _buildButtons(BuildContext context) {
-    return CourseActionButton(
-      text: 'Edit Course',
-      icon: Icons.edit_outlined,
-      onPressed: () {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('coming soon')));
-      },
+    if (_currentStatus == CourseStatus.inReview) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      children: [
+        CourseActionButton(
+          text: _isEditing ? 'Loading Course...' : 'Edit Course',
+          icon: _isEditing ? Icons.hourglass_top : Icons.edit_outlined,
+          onPressed: _isEditing || _isMovingToDraft ? () {} : _editCourse,
+        ),
+
+        if (_currentStatus == CourseStatus.published) ...[
+          const SizedBox(height: 12),
+
+          CourseActionButton(
+            text: _isMovingToDraft ? 'Moving to Draft...' : 'Move to Draft',
+            icon: Icons.archive_outlined,
+            onPressed: _isMovingToDraft || _isEditing ? () {} : _moveToDraft,
+          ),
+        ],
+      ],
     );
   }
+}
+
+// Local data classes for displaying sections and lessons
+
+class _CourseSectionData {
+  final String title;
+  final List<_CourseLessonData> lessons;
+
+  _CourseSectionData({required this.title, required this.lessons});
+}
+
+class _CourseLessonData {
+  final String title;
+  final String contentType;
+  final String videoUrl;
+
+  _CourseLessonData({
+    required this.title,
+    required this.contentType,
+    required this.videoUrl,
+  });
 }
