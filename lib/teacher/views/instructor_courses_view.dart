@@ -1,10 +1,18 @@
+
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:marefa/constants.dart';
 import 'package:marefa/teacher/widgets/course_action_button.dart';
 import 'package:marefa/teacher/views/add_course_basic_info_view.dart';
+
 import '../models/course_enums.dart';
 import '../models/instructor_course_model.dart';
 import '../widgets/instructor_course_card.dart';
+
+import 'package:provider/provider.dart';
+import '../providers/course_creation_provider.dart';
 
 class InstructorCoursesview extends StatefulWidget {
   const InstructorCoursesview({super.key});
@@ -16,51 +24,61 @@ class InstructorCoursesview extends StatefulWidget {
 
 class _InstructorCoursesviewstate
     extends State<InstructorCoursesview> {
+
   int selectedTab = 0;
   bool showSearch = false;
   String searchQuery = '';
 
-  final List<InstructorCourseModel> courses = [
-    InstructorCourseModel(
-      id: '1',
-      title: 'Visual Storytelling Essentials',
-      category: 'Design',
-      level: CourseLevel.beginner,
-      description: 'Learn visual storytelling fundamentals.',
-      isFree: false,
-      price: 49,
-      studentsCount: 186,
-      status: CourseStatus.published,
-      createdAt: DateTime(2026, 10, 10),
-      sections: [],
-    ),
-    InstructorCourseModel(
-      id: '2',
-      title: 'Designing with Typography',
-      category: 'Design',
-      level: CourseLevel.intermediate,
-      description: 'Explore typography and visual hierarchy.',
-      isFree: false,
-      price: 39,
-      studentsCount: 0,
-      status: CourseStatus.draft,
-      sections: [],
-    ),
-    InstructorCourseModel(
-      id: '3',
-      title: 'Creative Research Methods',
-      category: 'Research',
-      level: CourseLevel.beginner,
-      description: 'Learn practical research methods.',
-      isFree: false,
-      price: 45,
-      studentsCount: 0,
-      status: CourseStatus.inReview,
-      sections: [],
-    ),
-  ];
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> coursesStream;
 
-  List<InstructorCourseModel> getFilteredCourses() {
+  @override
+  void initState() {
+    super.initState();
+
+    final instructorId = FirebaseAuth.instance.currentUser?.uid;
+
+    if (instructorId != null) {
+      coursesStream = FirebaseFirestore.instance
+          .collection('instructor_courses')
+          .where('instructorId', isEqualTo: instructorId)
+          .snapshots();
+    } else {
+      coursesStream = const Stream.empty();
+    }
+  }
+
+  // Convert Firestore document into InstructorCourseModel
+  InstructorCourseModel courseFromFirestore(
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+  ) {
+    final data = document.data();
+
+    return InstructorCourseModel(
+      id: document.id,
+      title: data['title'] ?? '',
+      category: data['category'] ?? '',
+      level: CourseLevel.values.firstWhere(
+        (e) => e.name == data['level'],
+        orElse: () => CourseLevel.beginner,
+      ),
+      description: data['description'] ?? '',
+      isFree: data['isFree'] ?? false,
+      price: (data['price'] as num?)?.toDouble() ?? 0,
+      studentsCount: data['studentsCount'] ?? 0,
+      status: CourseStatus.values.firstWhere(
+        (e) => e.name == data['status'],
+        orElse: () => CourseStatus.draft,
+      ),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate()
+          ?? DateTime.now(),
+      sections: [],
+    );
+  }
+
+  // Filter courses based on selected tab and search
+  List<InstructorCourseModel> getFilteredCourses(
+    List<InstructorCourseModel> courses,
+  ) {
     List<InstructorCourseModel> result = [];
 
     for (var course in courses) {
@@ -91,7 +109,11 @@ class _InstructorCoursesviewstate
     return result;
   }
 
-  int getCoursesCount(int tabIndex) {
+  // Get count for each tab
+  int getCoursesCount(
+    List<InstructorCourseModel> courses,
+    int tabIndex,
+  ) {
     int count = 0;
 
     for (var course in courses) {
@@ -114,9 +136,6 @@ class _InstructorCoursesviewstate
 
   @override
   Widget build(BuildContext context) {
-    List<InstructorCourseModel> displayedCourses =
-        getFilteredCourses();
-
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
       body: SafeArea(
@@ -126,49 +145,93 @@ class _InstructorCoursesviewstate
             _buildHeader(),
 
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Make room for your next great idea.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF888A7F),
+              child: StreamBuilder<
+                  QuerySnapshot<Map<String, dynamic>>>(
+                stream: coursesStream,
+                builder: (context, snapshot) {
+
+                  // Loading
+                  if (snapshot.connectionState ==
+                      ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(),
+                    );
+                  }
+
+                  // Error
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text(
+                        'Something went wrong. Please try again.',
                       ),
+                    );
+                  }
+
+                  // Check authentication
+                  if (FirebaseAuth.instance.currentUser == null) {
+                    return const Center(
+                      child: Text('Please sign in first.'),
+                    );
+                  }
+
+                  // Convert Firestore documents into models
+                  final courses = snapshot.data!.docs
+                      .map((document) =>
+                          courseFromFirestore(document))
+                      .toList();
+
+                  // Filter courses
+                  final displayedCourses =
+                      getFilteredCourses(courses);
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      20, 10, 20, 20,
                     ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Make room for your next great idea.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF888A7F),
+                          ),
+                        ),
 
-                    const SizedBox(height: 18),
+                        const SizedBox(height: 18),
 
-                    _buildAddCourseButton(),
+                        _buildAddCourseButton(),
 
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                    _buildTabs(),
+                        _buildTabs(courses),
 
-                    const SizedBox(height: 15),
+                        const SizedBox(height: 15),
 
-                    if (displayedCourses.isEmpty)
-                      _buildEmptyState()
-                    else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: displayedCourses.length,
-                        itemBuilder: (context, index) {
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: 11,
-                            ),
-                            child: InstructorCourseCard(
-                              course: displayedCourses[index],
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
+                        if (displayedCourses.isEmpty)
+                          _buildEmptyState()
+                        else
+                          ListView.builder(
+                            shrinkWrap: true,
+                            physics:
+                                const NeverScrollableScrollPhysics(),
+                            itemCount: displayedCourses.length,
+                            itemBuilder: (context, index) {
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: 11,
+                                ),
+                                child: InstructorCourseCard(
+                                  course: displayedCourses[index],
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -228,24 +291,32 @@ class _InstructorCoursesviewstate
   }
 
   Widget _buildAddCourseButton() {
-    return CourseActionButton(
-      text: 'Add new course',
-      icon: Icons.add,
-      onPressed: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) {
-              return const AddCourseBasicInfoview();
-            },
-          ),
-        );
-      },
-    );
-  }
+  return CourseActionButton(
+    text: 'Add new course',
+    icon: Icons.add,
+    onPressed: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) {
+            return ChangeNotifierProvider(
+              create: (context) => CourseCreationProvider(),
+              child: const AddCourseBasicInfoview(),
+            );
+          },
+        ),
+      );
+    },
+  );
+}
 
-  Widget _buildTabs() {
-    const tabs = ['All', 'Published', 'Drafts', 'In review'];
+  Widget _buildTabs(List<InstructorCourseModel> courses) {
+    const tabs = [
+      'All',
+      'Published',
+      'Drafts',
+      'In review',
+    ];
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -275,7 +346,7 @@ class _InstructorCoursesviewstate
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    '${tabs[i]} (${getCoursesCount(i)})',
+                    '${tabs[i]} (${getCoursesCount(courses, i)})',
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

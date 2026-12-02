@@ -1,10 +1,18 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:marefa/constants.dart';
 import 'package:marefa/teacher/widgets/course_action_button.dart';
 import 'package:marefa/teacher/widgets/course_step_indicator.dart';
-import 'package:marefa/teacher/widgets/save_draft_button.dart';
 import 'package:marefa/teacher/views/course_submition_review_view.dart';
+
+import '../models/instructor_course_model.dart';
+import '../models/course_enums.dart';
+import '../services/course_firestore_service.dart';
+import '../providers/course_creation_provider.dart';
 
 enum PriceType { paid, free }
 
@@ -21,8 +29,25 @@ class _PricingReviewviewstate extends State<PricingReviewview> {
 
   PriceType _priceType = PriceType.paid;
   bool _agreedToTerms = false;
+  bool _isSubmitting = false;
 
   bool get _isFree => _priceType == PriceType.free;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Load the saved price when editing an existing course.
+    final courseProvider = context.read<CourseCreationProvider>();
+
+    _priceType = courseProvider.isFree
+        ? PriceType.free
+        : PriceType.paid;
+
+    if (!courseProvider.isFree) {
+      _priceController.text = courseProvider.price.toString();
+    }
+  }
 
   @override
   void dispose() {
@@ -33,6 +58,7 @@ class _PricingReviewviewstate extends State<PricingReviewview> {
   void _onPriceTypeChanged(PriceType type) {
     setState(() {
       _priceType = type;
+
       if (type == PriceType.free) {
         _priceController.clear();
         FocusScope.of(context).unfocus();
@@ -40,19 +66,120 @@ class _PricingReviewviewstate extends State<PricingReviewview> {
     });
   }
 
-  void _onSubmit() {
+  // Submit a new course or submit edited course updates for review.
+  Future<void> _onSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    //final price = _isFree ? 0.0 : double.parse(_priceController.text);
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You must agree to the terms.'),
+        ),
+      );
+      return;
+    }
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (context) => SubmittedReviewview()),
-    );
+    final courseProvider = context.read<CourseCreationProvider>();
+    final instructorId = FirebaseAuth.instance.currentUser?.uid;
+
+    if (instructorId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please log in first.'),
+        ),
+      );
+      return;
+    }
+
+    // Make sure the logged-in instructor owns the course being edited.
+    if (courseProvider.isEditMode &&
+        courseProvider.instructorId != null &&
+        courseProvider.instructorId != instructorId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You are not allowed to edit this course.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final price = _isFree
+          ? 0.0
+          : double.parse(_priceController.text.trim());
+
+      courseProvider.updatePrice(
+        isFree: _isFree,
+        price: price,
+      );
+
+      final course = InstructorCourseModel(
+        // Keep the original ID when editing.
+        id: courseProvider.isEditMode
+            ? courseProvider.courseId!
+            : '',
+        title: courseProvider.title.trim(),
+        description: courseProvider.description.trim(),
+        category: courseProvider.category!,
+        level: courseProvider.level!,
+        sections: courseProvider.sections,
+        isFree: courseProvider.isFree,
+        price: courseProvider.price,
+
+        // Preserve existing course information.
+        studentsCount: courseProvider.studentsCount,
+        instructorId: courseProvider.isEditMode
+            ? courseProvider.instructorId ?? instructorId
+            : instructorId,
+        thumbnailUrl: courseProvider.thumbnailUrl,
+        createdAt: courseProvider.createdAt,
+
+        // The status changes only when Submit is pressed.
+        status: CourseStatus.inReview,
+      );
+
+      final courseService = CourseFirestoreService();
+
+      if (courseProvider.isEditMode) {
+        // Update the existing course document.
+        await courseService.updateCourse(course);
+      } else {
+        // Create a new course document.
+        await courseService.addCourse(course);
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) {
+            return ChangeNotifierProvider.value(
+              value: courseProvider,
+              child: SubmittedReviewview(),
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to submit course: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
-
-  // void _onSaveDraft() {
-  //   final price = _isFree ? 0.0 : double.tryParse(_priceController.text);
-  // }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +201,9 @@ class _PricingReviewviewstate extends State<PricingReviewview> {
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isSubmitting
+              ? null
+              : () => Navigator.pop(context),
         ),
         title: const Text(
           'Pricing & review',
@@ -103,27 +232,35 @@ class _PricingReviewviewstate extends State<PricingReviewview> {
 
                     _PriceTypeSelector(
                       selected: _priceType,
-                      onChanged: _onPriceTypeChanged,
+                      onChanged: _isSubmitting
+                          ? null
+                          : _onPriceTypeChanged,
                     ),
                     const SizedBox(height: 20),
+
                     _PriceField(
                       controller: _priceController,
-                      enabled: !_isFree,
+                      enabled: !_isFree && !_isSubmitting,
                     ),
                     const SizedBox(height: 270),
 
                     _TermsCheckbox(
                       value: _agreedToTerms,
-                      onChanged: (v) =>
-                          setState(() => _agreedToTerms = v ?? false),
+                      onChanged: _isSubmitting
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _agreedToTerms = value ?? false;
+                              });
+                            },
                     ),
                   ],
                 ),
               ),
               _BottomActions(
-                canSubmit: _agreedToTerms,
+                canSubmit: _agreedToTerms && !_isSubmitting,
+                isSubmitting: _isSubmitting,
                 onSubmit: _onSubmit,
-                // onSaveDraft: _onSaveDraft,
               ),
             ],
           ),
@@ -171,7 +308,7 @@ class _PriceTypeSelector extends StatelessWidget {
   });
 
   final PriceType selected;
-  final ValueChanged<PriceType> onChanged;
+  final ValueChanged<PriceType>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +327,9 @@ class _PriceTypeSelector extends StatelessWidget {
       ],
       selected: {selected},
       showSelectedIcon: false,
-      onSelectionChanged: (set) => onChanged(set.first),
+      onSelectionChanged: onChanged == null
+          ? null
+          : (set) => onChanged!(set.first),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -210,7 +349,7 @@ class _PriceTypeSelector extends StatelessWidget {
   }
 }
 
-// Price text field (LE currency on the side)
+// Price text field
 class _PriceField extends StatelessWidget {
   const _PriceField({
     required this.controller,
@@ -222,9 +361,17 @@ class _PriceField extends StatelessWidget {
 
   String? _validate(String? value) {
     if (!enabled) return null;
-    if (value == null || value.trim().isEmpty) return 'Enter a price';
+
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter a price';
+    }
+
     final price = double.tryParse(value);
-    if (price == null || price <= 0) return 'Enter a valid price';
+
+    if (price == null || price <= 0) {
+      return 'Enter a valid price';
+    }
+
     return null;
   }
 
@@ -243,16 +390,18 @@ class _PriceField extends StatelessWidget {
         Text(
           'Course price',
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: AppColors.largeTextColor,
-            fontWeight: FontWeight.w600,
-          ),
+                color: AppColors.largeTextColor,
+                fontWeight: FontWeight.w600,
+              ),
         ),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           enabled: enabled,
           cursorColor: AppColors.primaryColor,
-          style: const TextStyle(color: AppColors.largeTextColor),
+          style: const TextStyle(
+            color: AppColors.largeTextColor,
+          ),
           keyboardType: const TextInputType.numberWithOptions(
             decimal: true,
           ),
@@ -268,7 +417,7 @@ class _PriceField extends StatelessWidget {
                 ? Colors.white
                 : AppColors.borderColor.withValues(alpha: 0.6),
             hintText: enabled ? '0.00' : 'Free',
-            suffixText: 'LE',
+            suffixText: '\$',
             suffixStyle: const TextStyle(
               fontWeight: FontWeight.bold,
               color: AppColors.primaryColor,
@@ -305,7 +454,7 @@ class _TermsCheckbox extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool?> onChanged;
+  final ValueChanged<bool?>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -323,24 +472,24 @@ class _TermsCheckbox extends StatelessWidget {
       title: Text(
         "I own the rights to this content and agree to Marefa's teaching standards.",
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: AppColors.largeTextColor,
-        ),
+              color: AppColors.largeTextColor,
+            ),
       ),
     );
   }
 }
 
-// Bottom buttons
+// Bottom button
 class _BottomActions extends StatelessWidget {
   const _BottomActions({
     required this.canSubmit,
+    required this.isSubmitting,
     required this.onSubmit,
-    //required this.onSaveDraft,
   });
 
   final bool canSubmit;
-  final VoidCallback onSubmit;
-  //final VoidCallback onSaveDraft;
+  final bool isSubmitting;
+  final Future<void> Function() onSubmit;
 
   @override
   Widget build(BuildContext context) {
@@ -350,11 +499,17 @@ class _BottomActions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           CourseActionButton(
-            text: 'Submit updates for review',
-            icon: Icons.arrow_forward,
-            onPressed: canSubmit
+            text: isSubmitting
+                ? 'Submitting...'
+                : 'Submit updates for review',
+            icon: isSubmitting
+                ? Icons.hourglass_top
+                : Icons.arrow_forward,
+            onPressed: canSubmit && !isSubmitting
                 ? onSubmit
                 : () {
+                    if (isSubmitting) return;
+
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('You must agree to the terms.'),
@@ -362,16 +517,7 @@ class _BottomActions extends StatelessWidget {
                     );
                   },
           ),
-          const SizedBox(height: 8),
-          SaveDraftButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Draft will be added soon.'),
-                ),
-              );
-            },
-          ),
+          const SizedBox(height: 20),
         ],
       ),
     );

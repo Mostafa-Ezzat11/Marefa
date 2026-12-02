@@ -34,6 +34,7 @@ class CourseStatusChip extends StatelessWidget {
         backgroundColor = const Color(0xFFF8EBD6);
         textColor = const Color(0xFF9C651F);
         break;
+
     }
 
     return Container(

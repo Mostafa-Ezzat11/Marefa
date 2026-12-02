@@ -1,14 +1,133 @@
+
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+
 import 'package:marefa/constants.dart';
+
 import '../models/instructor_course_model.dart';
 import '../models/course_enums.dart';
+import '../providers/course_creation_provider.dart';
+import '../services/course_firestore_service.dart';
+
 import 'course_status_chip.dart';
 import '../views/instructor_course_details_view.dart';
+import '../views/add_course_basic_info_view.dart';
 
-class InstructorCourseCard extends StatelessWidget {
+class InstructorCourseCard extends StatefulWidget {
   final InstructorCourseModel course;
 
-  const InstructorCourseCard({super.key, required this.course});
+  const InstructorCourseCard({
+    super.key,
+    required this.course,
+  });
+
+  @override
+  State<InstructorCourseCard> createState() =>
+      _InstructorCourseCardState();
+}
+
+class _InstructorCourseCardState
+    extends State<InstructorCourseCard> {
+
+  late Future<int> lessonsCountFuture;
+
+  bool _isEditing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    lessonsCountFuture = _getLessonsCount();
+  }
+
+  // Get total lessons count from Firestore
+  Future<int> _getLessonsCount() async {
+    final sectionsSnapshot = await FirebaseFirestore.instance
+        .collection('instructor_courses')
+        .doc(widget.course.id)
+        .collection('sections')
+        .get();
+
+    // Get lessons count for every section
+    final lessonsCounts = await Future.wait(
+      sectionsSnapshot.docs.map((sectionDoc) async {
+        final lessonsSnapshot = await sectionDoc.reference
+            .collection('lessons')
+            .get();
+
+        return lessonsSnapshot.docs.length;
+      }),
+    );
+
+    // Calculate total lessons
+    return lessonsCounts.fold<int>(
+      0,
+      (total, count) => total + count,
+    );
+  }
+
+  // Open edit course flow
+  Future<void> _editCourse() async {
+    if (_isEditing) return;
+
+    setState(() {
+      _isEditing = true;
+    });
+
+    try {
+      // Create CourseFirestoreService instance.
+      final courseService = CourseFirestoreService();
+
+      // Get the complete course with sections and lessons.
+      final fullCourse = await courseService.getCourseById(
+        widget.course.id,
+      );
+
+      if (!mounted) return;
+
+      if (fullCourse == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Course not found.'),
+          ),
+        );
+        return;
+      }
+
+      // Initialize provider in edit mode.
+      final courseProvider = CourseCreationProvider();
+      courseProvider.initializeForEdit(fullCourse);
+
+      // Open the course creation flow in edit mode.
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) {
+            return ChangeNotifierProvider.value(
+              value: courseProvider,
+              child: AddCourseBasicInfoview(
+                initialCourse: fullCourse,
+              ),
+            );
+          },
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to load course: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isEditing = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +138,9 @@ class InstructorCourseCard extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder: (context) {
-              return InstructorCourseDetailsview(course: course);
+              return InstructorCourseDetailsview(
+                course: widget.course,
+              );
             },
           ),
         );
@@ -36,38 +157,26 @@ class InstructorCourseCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CourseStatusChip(status: course.status),
+                CourseStatusChip(status: widget.course.status),
                 const Spacer(),
-                IconButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Course menu coming soon'),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.more_horiz, size: 20),
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 30,
-                    minHeight: 25,
-                  ),
-                ),
               ],
             ),
+
             const SizedBox(height: 5),
+
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildThumbnail(),
+
                 const SizedBox(width: 10),
+
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        course.title,
+                        widget.course.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -76,22 +185,38 @@ class InstructorCourseCard extends StatelessWidget {
                           color: Color(0xFF30473A),
                         ),
                       ),
+
                       const SizedBox(height: 5),
-                      Text(
-                        '${course.lessonsCount} lessons · '
-                        '${course.studentsCount} students · '
-                        '${course.displayPrice}',
-                        maxLines: 2,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF85877D),
-                        ),
+
+                      FutureBuilder<int>(
+                        future: lessonsCountFuture,
+                        builder: (context, snapshot) {
+                          final lessonsText =
+                              snapshot.connectionState ==
+                                      ConnectionState.waiting
+                                  ? '...'
+                                  : snapshot.hasError
+                                      ? '—'
+                                      : (snapshot.data ?? 0).toString();
+
+                          return Text(
+                            '$lessonsText lessons · '
+                            '${widget.course.studentsCount} students · '
+                            '${widget.course.displayPrice}',
+                            maxLines: 2,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Color(0xFF85877D),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
                 ),
               ],
             ),
+
             const SizedBox(height: 9),
 
             Row(
@@ -106,39 +231,38 @@ class InstructorCourseCard extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(width: 4),
+                // Hide the action button when course is in review.
+                if (widget.course.status != CourseStatus.inReview) ...[
+                  const SizedBox(width: 4),
 
-                TextButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('coming soon')),
-                    );
-                  },
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primaryDarkColor,
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: Icon(
-                    course.status == CourseStatus.inReview
-                        ? Icons.assignment_outlined
-                        : Icons.edit_outlined,
-                    size: 12,
-                  ),
-                  label: Text(
-                    course.status == CourseStatus.published
-                        ? 'Edit course'
-                        : course.status == CourseStatus.draft
-                        ? 'Continue editing'
-                        : 'View status',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                  TextButton.icon(
+                    onPressed: _isEditing ? null : _editCourse,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.primaryDarkColor,
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: Icon(
+                      _isEditing
+                          ? Icons.hourglass_top
+                          : Icons.edit_outlined,
+                      size: 12,
+                    ),
+                    label: Text(
+                      _isEditing
+                          ? 'Loading...'
+                          : widget.course.status == CourseStatus.published
+                              ? 'Edit course'
+                              : 'Continue editing',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ],
@@ -147,13 +271,14 @@ class InstructorCourseCard extends StatelessWidget {
     );
   }
 
+  // Course thumbnail
   Widget _buildThumbnail() {
-    if (course.thumbnailUrl != null &&
-        course.thumbnailUrl!.isNotEmpty) {
+    if (widget.course.thumbnailUrl != null &&
+        widget.course.thumbnailUrl!.isNotEmpty) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(11),
         child: Image.network(
-          course.thumbnailUrl!,
+          widget.course.thumbnailUrl!,
           width: 66,
           height: 66,
           fit: BoxFit.cover,
@@ -167,6 +292,7 @@ class InstructorCourseCard extends StatelessWidget {
     return _placeholderThumbnail();
   }
 
+  // Placeholder thumbnail
   Widget _placeholderThumbnail() {
     return Container(
       width: 66,
@@ -183,12 +309,13 @@ class InstructorCourseCard extends StatelessWidget {
     );
   }
 
+  // Footer text based on course status
   String _getFooterText() {
-    if (course.status == CourseStatus.published) {
+    if (widget.course.status == CourseStatus.published) {
       return 'Updated recently';
     }
 
-    if (course.status == CourseStatus.draft) {
+    if (widget.course.status == CourseStatus.draft) {
       return 'Saved recently';
     }
 

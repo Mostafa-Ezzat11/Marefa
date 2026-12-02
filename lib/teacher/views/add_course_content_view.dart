@@ -1,11 +1,15 @@
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/teacher/views/pricing_and_review_view.dart';
-import '../widgets/course_action_button.dart';
-import '../widgets/save_draft_button.dart';
-import '../widgets/course_step_indicator.dart';
 
-enum LessonContentType { video, document }
+import '../models/course_enums.dart';
+import '../models/course_section_model.dart';
+import '../models/course_lesson_model.dart';
+import '../providers/course_creation_provider.dart';
+import '../widgets/course_action_button.dart';
+import '../widgets/course_step_indicator.dart';
 
 class AddCourseContentview extends StatefulWidget {
   const AddCourseContentview({super.key});
@@ -15,7 +19,8 @@ class AddCourseContentview extends StatefulWidget {
       _AddCourseContentviewstate();
 }
 
-class _AddCourseContentviewstate extends State<AddCourseContentview> {
+class _AddCourseContentviewstate
+    extends State<AddCourseContentview> {
   final formKey = GlobalKey<FormState>();
 
   final List<SectionInput> sections = [];
@@ -24,8 +29,16 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
   void initState() {
     super.initState();
 
-    // Add the first section
-    sections.add(SectionInput());
+    final existingSections =
+        context.read<CourseCreationProvider>().sections;
+
+    if (existingSections.isNotEmpty) {
+      for (final section in existingSections) {
+        sections.add(SectionInput.fromModel(section));
+      }
+    } else {
+      sections.add(SectionInput());
+    }
   }
 
   @override
@@ -42,7 +55,6 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
 
-      // App bar
       appBar: AppBar(
         backgroundColor: AppColors.backgroundColor,
         elevation: 0,
@@ -63,7 +75,6 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
         ),
       ),
 
-      // view content
       body: SafeArea(
         child: Form(
           key: formKey,
@@ -72,11 +83,10 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Step indicator
                 const CourseStepIndicator(currentStep: 1),
+
                 const SizedBox(height: 24),
 
-                // view title
                 const Text(
                   'Build your course',
                   style: TextStyle(
@@ -85,6 +95,7 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
                     color: AppColors.largeTextColor,
                   ),
                 ),
+
                 const SizedBox(height: 6),
 
                 const Text(
@@ -94,13 +105,12 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
                     color: Color(0xFF85877D),
                   ),
                 ),
+
                 const SizedBox(height: 22),
 
-                // Course sections
                 for (int i = 0; i < sections.length; i++)
                   _buildSectionCard(i),
 
-                // Add section button
                 SizedBox(
                   width: double.infinity,
                   height: 46,
@@ -121,19 +131,28 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
                 ),
 
                 const SizedBox(height: 24),
-
-                // Next button
-                CourseActionButton(
-                  text: 'Next',
-                  onPressed: goToNextStep,
-                  icon: Icons.arrow_forward,
-                ),
-                const SizedBox(height: 8),
-
-                // Save draft button
-                SaveDraftButton(onPressed: saveDraft),
               ],
             ),
+          ),
+        ),
+      ),
+
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          color: AppColors.backgroundColor,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CourseActionButton(
+                text: 'Next',
+                onPressed: goToNextStep,
+                icon: Icons.arrow_forward,
+              ),
+              const SizedBox(height: 35),
+            ],
           ),
         ),
       ),
@@ -151,7 +170,9 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
       decoration: BoxDecoration(
         color: const Color(0xFFFFFEFA),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: AppColors.borderColor),
+        border: Border.all(
+          color: AppColors.borderColor,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,7 +190,6 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
                 ),
               ),
 
-              // Remove section
               if (sections.length > 1)
                 IconButton(
                   onPressed: () => removeSection(sectionIndex),
@@ -184,7 +204,9 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
 
           TextFormField(
             controller: section.titleController,
-            decoration: _inputDecoration(hint: 'Section name'),
+            decoration: _inputDecoration(
+              hint: 'Section name',
+            ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
                 return 'Please enter a section name';
@@ -204,13 +226,12 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
               color: AppColors.largeTextColor,
             ),
           ),
+
           const SizedBox(height: 10),
 
-          // Section lessons
           for (int i = 0; i < section.lessons.length; i++)
             _buildLessonCard(sectionIndex, i),
 
-          // Add lesson button
           TextButton.icon(
             onPressed: () => addLesson(sectionIndex),
             icon: const Icon(Icons.add, size: 18),
@@ -227,7 +248,10 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
 
   // ---------- Lesson ----------
 
-  Widget _buildLessonCard(int sectionIndex, int lessonIndex) {
+  Widget _buildLessonCard(
+    int sectionIndex,
+    int lessonIndex,
+  ) {
     final lesson = sections[sectionIndex].lessons[lessonIndex];
 
     return Container(
@@ -253,7 +277,6 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
                 ),
               ),
 
-              // Remove lesson
               IconButton(
                 onPressed: () {
                   removeLesson(sectionIndex, lessonIndex);
@@ -270,10 +293,11 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
             ],
           ),
 
-          // Lesson title
           TextFormField(
             controller: lesson.titleController,
-            decoration: _inputDecoration(hint: 'Lesson title'),
+            decoration: _inputDecoration(
+              hint: 'Lesson title',
+            ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
                 return 'Please enter a lesson title';
@@ -282,134 +306,19 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
               return null;
             },
           ),
+
           const SizedBox(height: 12),
 
-          const Text(
-            'Content type',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.largeTextColor,
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Video and document options
-          Row(
-            children: [
-              Expanded(
-                child: _buildContentTypeButton(
-                  lesson: lesson,
-                  type: LessonContentType.video,
-                  label: 'Video',
-                  icon: Icons.play_circle_outline,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildContentTypeButton(
-                  lesson: lesson,
-                  type: LessonContentType.document,
-                  label: 'Document',
-                  icon: Icons.description_outlined,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Content URL
           TextFormField(
             controller: lesson.urlController,
+            keyboardType: TextInputType.url,
             decoration: _inputDecoration(
-              hint: lesson.contentType == LessonContentType.video
-                  ? 'Video URL (optional)'
-                  : 'Document URL (optional)',
+              hint: lesson.contentType == LessonContentType.document
+                  ? 'Document URL'
+                  : 'Video URL',
               icon: Icons.link,
             ),
           ),
-          const SizedBox(height: 8),
-
-          // Choose file button
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      lesson.contentType == LessonContentType.video
-                          ? 'Video selection will be added later'
-                          : 'Document selection will be added later',
-                    ),
-                  ),
-                );
-              },
-              icon: Icon(
-                lesson.contentType == LessonContentType.video
-                    ? Icons.video_library_outlined
-                    : Icons.upload_file_outlined,
-                size: 18,
-              ),
-              label: Text(
-                lesson.fileName ??
-                    (lesson.contentType == LessonContentType.video
-                        ? 'Choose video'
-                        : 'Choose document'),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryDarkColor,
-                side: const BorderSide(color: AppColors.borderColor),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------- Content type button ----------
-
-  Widget _buildContentTypeButton({
-    required LessonInput lesson,
-    required LessonContentType type,
-    required String label,
-    required IconData icon,
-  }) {
-    final isSelected = lesson.contentType == type;
-
-    return OutlinedButton(
-      onPressed: () {
-        setState(() {
-          lesson.contentType = type;
-          lesson.fileName = null;
-          lesson.urlController.clear();
-        });
-      },
-      style: OutlinedButton.styleFrom(
-        backgroundColor: isSelected
-            ? const Color(0xFFE0F0E7)
-            : const Color(0xFFFFFEFA),
-        foregroundColor: AppColors.primaryDarkColor,
-        side: BorderSide(
-          color: isSelected
-              ? AppColors.primaryColor
-              : AppColors.borderColor,
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 17),
-          const SizedBox(width: 5),
-          Text(label, style: const TextStyle(fontSize: 12)),
         ],
       ),
     );
@@ -429,7 +338,11 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
       ),
       prefixIcon: icon == null
           ? null
-          : Icon(icon, size: 18, color: AppColors.primaryColor),
+          : Icon(
+              icon,
+              size: 18,
+              color: AppColors.primaryColor,
+            ),
       filled: true,
       fillColor: const Color(0xFFFFFEFA),
       contentPadding: const EdgeInsets.symmetric(
@@ -438,15 +351,21 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
       ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.borderColor),
+        borderSide: const BorderSide(
+          color: AppColors.borderColor,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.borderColor),
+        borderSide: const BorderSide(
+          color: AppColors.borderColor,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.primaryColor),
+        borderSide: const BorderSide(
+          color: AppColors.primaryColor,
+        ),
       ),
     );
   }
@@ -482,6 +401,8 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
     });
   }
 
+  // ---------- Save sections in Provider ----------
+
   void goToNextStep() {
     if (sections.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -489,6 +410,7 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
           content: Text('Please add at least one section'),
         ),
       );
+
       return;
     }
 
@@ -501,6 +423,7 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
             ),
           ),
         );
+
         return;
       }
     }
@@ -509,18 +432,49 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
       return;
     }
 
+    final courseProvider =
+        context.read<CourseCreationProvider>();
+
+    final courseSections = sections.asMap().entries.map((entry) {
+      final sectionIndex = entry.key;
+      final sectionInput = entry.value;
+
+      final courseLessons =
+          sectionInput.lessons.asMap().entries.map((lessonEntry) {
+        final lessonIndex = lessonEntry.key;
+        final lessonInput = lessonEntry.value;
+
+        return CourseLessonModel(
+          id: lessonInput.id,
+          title: lessonInput.titleController.text.trim(),
+          description: lessonInput.description,
+          contentType: lessonInput.contentType,
+          contentUrl: lessonInput.urlController.text.trim(),
+          fileName: lessonInput.fileName,
+          orderIndex: lessonIndex,
+        );
+      }).toList();
+
+      return CourseSectionModel(
+        id: sectionInput.id,
+        title: sectionInput.titleController.text.trim(),
+        description: sectionInput.description,
+        orderIndex: sectionIndex,
+        lessons: courseLessons,
+      );
+    }).toList();
+
+    courseProvider.updateSections(courseSections);
+
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const PricingReviewview(),
-      ),
-    );
-  }
-
-  void saveDraft() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Draft saving will be added later'),
+        builder: (context) {
+          return ChangeNotifierProvider.value(
+            value: courseProvider,
+            child: const PricingReviewview(),
+          );
+        },
       ),
     );
   }
@@ -529,10 +483,36 @@ class _AddCourseContentviewstate extends State<AddCourseContentview> {
 // ---------- Section input ----------
 
 class SectionInput {
+  final String id;
+
+  final String description;
+
   final TextEditingController titleController =
       TextEditingController();
 
   final List<LessonInput> lessons = [];
+
+  SectionInput({
+    this.id = '',
+    this.description = '',
+  });
+
+  factory SectionInput.fromModel(CourseSectionModel section) {
+    final input = SectionInput(
+      id: section.id,
+      description: section.description,
+    );
+
+    input.titleController.text = section.title;
+
+    for (final lesson in section.lessons) {
+      input.lessons.add(
+        LessonInput.fromModel(lesson),
+      );
+    }
+
+    return input;
+  }
 
   void dispose() {
     titleController.dispose();
@@ -546,14 +526,40 @@ class SectionInput {
 // ---------- Lesson input ----------
 
 class LessonInput {
+  final String id;
+
+  final String description;
+
+  final LessonContentType contentType;
+
+  final String? fileName;
+
   final TextEditingController titleController =
       TextEditingController();
 
-  final TextEditingController urlController = TextEditingController();
+  final TextEditingController urlController =
+      TextEditingController();
 
-  LessonContentType contentType = LessonContentType.video;
+  LessonInput({
+    this.id = '',
+    this.description = '',
+    this.contentType = LessonContentType.video,
+    this.fileName,
+  });
 
-  String? fileName;
+  factory LessonInput.fromModel(CourseLessonModel lesson) {
+    final input = LessonInput(
+      id: lesson.id,
+      description: lesson.description,
+      contentType: lesson.contentType,
+      fileName: lesson.fileName,
+    );
+
+    input.titleController.text = lesson.title;
+    input.urlController.text = lesson.contentUrl;
+
+    return input;
+  }
 
   void dispose() {
     titleController.dispose();
