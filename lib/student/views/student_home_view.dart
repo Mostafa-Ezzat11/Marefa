@@ -94,18 +94,21 @@ class _StudentHomeViewState extends State<StudentHomeView> {
         // Error
         if (snapshot.hasError) {
           return Center(
-            child: Column(
-              children: [
-                const Text('Something went wrong!'),
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _coursesFuture = _courseService.fetchCourses();
-                    });
-                  },
-                  child: const Text('Try Again'),
-                ),
-              ],
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20 , vertical: 40),
+              child: Column(
+                children: [
+                  Center(child: const Text('Something went wrong!', style: TextStyle(fontSize: 18),)),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _coursesFuture = _courseService.fetchCourses();
+                      });
+                    },
+                    child: const Text('Try Again', style: TextStyle(fontSize: 18),),
+                  ),
+                ],
+              ),
             ),
           );
         }
@@ -121,8 +124,8 @@ class _StudentHomeViewState extends State<StudentHomeView> {
         if (courses.isEmpty) {
           return const Center(
             child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('No courses available yet.'),
+              padding: EdgeInsets.symmetric(horizontal: 20 , vertical: 40),
+              child: Text('No courses available yet.' , style: TextStyle(fontSize: 18),),
             ),
           );
         }

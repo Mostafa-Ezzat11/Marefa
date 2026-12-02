@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
 import 'package:marefa/onboarding/splash_view.dart';
+import 'package:marefa/student/views/student_main_view.dart';
+import 'package:marefa/teacher/views/teacher_main_view.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
