@@ -7,7 +7,6 @@ import 'package:marefa/student/models/lesson_model.dart';
 import 'package:marefa/student/models/wish_list_course.dart';
 import 'package:marefa/student/services/course_service.dart';
 import 'package:marefa/student/services/course_view_service.dart';
-import 'package:marefa/student/services/favorite_service.dart';
 import 'package:marefa/student/services/wishlist_service.dart';
 import 'package:marefa/student/widgets/content_tab_switcher.dart';
 import 'package:marefa/student/widgets/course_materials_section.dart';
@@ -18,10 +17,9 @@ import 'package:marefa/student/widgets/lesson_card.dart';
 import 'course_videos_view.dart';
 
 class CourseDetailsView extends StatefulWidget {
-  const CourseDetailsView({super.key, required this.course, this.onAddToCart});
+  const CourseDetailsView({super.key, required this.course});
 
   final Course course;
-  final VoidCallback? onAddToCart;
 
   @override
   State<CourseDetailsView> createState() => _CourseDetailsViewState();
@@ -35,25 +33,18 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
   late Future<({List<LessonModel> lessons, List<CourseFileModel> files})>
   _contentFuture;
 
-  final FavoriteService _favoriteService = FavoriteService();
+  /// 0 = Videos, 1 = Course Files.
+  int _switcherTabIndex = 0;
 
-  bool _isFavorite = false;
-  bool _isFavoriteLoading = true;
-  bool _isFavoriteUpdating = false;
+  /// Stores the selected lesson index.
+  int _selectedLessonIndex = 0;
 
   @override
   void initState() {
     super.initState();
 
     _contentFuture = _courseService.fetchCourseContent(widget.course.id);
-    _loadFavoriteStatus();
   }
-
-  /// 0 = Videos, 1 = Course Files.
-  int _switcherTabIndex = 0;
-
-  /// Stores the selected lesson index.
-  int _selectedLessonIndex = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +59,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
       body: Column(
         children: [
           // Image of course
-          _Header(imageAsset: course.image ,course: course,),
+          _Header(imageAsset: course.image, course: course),
 
           Expanded(
             child: SingleChildScrollView(
@@ -93,18 +84,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
 
                       const SizedBox(width: 8),
 
-                      IconButton(
-                        onPressed: _isFavoriteLoading || _isFavoriteUpdating
-                            ? null
-                            : _toggleFavorite,
-                        icon: Icon(
-                          _isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: _isFavorite
-                              ? Colors.red
-                              : AppColors.largeTextColor,
-                          size: 26,
-                        ),
-                      ),
+                      _WishlistHeart(course: course),
                     ],
                   ),
 
@@ -144,7 +124,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
 
                   const SizedBox(height: 20),
 
-                  // Switcher Header
+                  // Course Content
                   _buildCourseContent(),
                 ],
               ),
@@ -156,92 +136,13 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: SizedBox(
-            height: 52,
-            child: ElevatedButton(
-              onPressed: () {},
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              child: Text('Unlock Your Potential • ${course.formattedPrice}'),
-            ),
-          ),
+          child: SizedBox(height: 52, child: _EnrollButton(course: course)),
         ),
       ),
     );
   }
 
-  //==========    Methods    ============
-
-  Future<void> _loadFavoriteStatus() async {
-    try {
-      final isFavorite = await _favoriteService.isFavorite(widget.course.id);
-
-      if (!mounted) return;
-
-      setState(() {
-        _isFavorite = isFavorite;
-        _isFavoriteLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _isFavoriteLoading = false;
-      });
-
-      debugPrint('Failed to load favorite status: $e');
-    }
-  }
-
-  Future<void> _toggleFavorite() async {
-    if (_isFavoriteUpdating) return;
-
-    final previousValue = _isFavorite;
-    final newValue = !previousValue;
-
-    setState(() {
-      _isFavorite = newValue;
-      _isFavoriteUpdating = true;
-    });
-
-    try {
-      if (newValue) {
-        await _favoriteService.addFavorite(widget.course.id);
-      } else {
-        await _favoriteService.removeFavorite(widget.course.id);
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _isFavorite = previousValue;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to update favorites. Please try again.'),
-        ),
-      );
-
-      debugPrint('Favorite update error: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isFavoriteUpdating = false;
-        });
-      }
-    }
-  }
+//========    Course Content    ====================
 
   Widget _buildCourseContent() {
     return FutureBuilder<
@@ -311,6 +212,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                     child: GestureDetector(
                       onTap: () {
                         setState(() => _selectedLessonIndex = i);
+
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => CourseVideosView(
@@ -336,8 +238,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
     );
   }
 }
-
-// Course image (or a placeholder) with a back button on top.
+//========    Course image     =====================
 class _Header extends StatelessWidget {
   const _Header({this.imageAsset, required this.course});
 
@@ -392,19 +293,13 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: topInset + 8,
-            right: 12,
-            child: _WishlistHeart(course: course),
-          ),
         ],
       ),
     );
   }
 }
 
-//==========    OK    ============
-/// القلب: فاضي = مش محفوظ، مليان أحمر = محفوظ في الـ Wishlist.
+//========    Heart saved in Wishlist    ===========
 class _WishlistHeart extends StatelessWidget {
   const _WishlistHeart({required this.course});
 
@@ -428,13 +323,25 @@ class _WishlistHeart extends StatelessWidget {
               return;
             }
 
-            await service.toggle(
-              WishListCourse(
-                id: course.id,
-                courseName: course.title,
-                price: course.price,
-              ),
-            );
+            try {
+              await service.toggle(
+                WishListCourse(
+                  id: course.id,
+                  courseName: course.title,
+                  price: course.price,
+                ),
+              );
+            } catch (e) {
+              if (!context.mounted) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Failed to update wishlist. Please try again.'),
+                ),
+              );
+
+              debugPrint('Wishlist update error: $e');
+            }
           },
           icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
           style: IconButton.styleFrom(
@@ -447,7 +354,7 @@ class _WishlistHeart extends StatelessWidget {
   }
 }
 
-/// لو الطالبة مش متسجلة: Unlock (يسجلها). لو متسجلة: Continue Learning (يفتح الفيديوهات).
+//========     Enrollment button     ===============
 class _EnrollButton extends StatelessWidget {
   const _EnrollButton({required this.course});
 
@@ -482,6 +389,7 @@ class _EnrollButton extends StatelessWidget {
               );
             } else {
               await service.enroll(course);
+
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('You are now enrolled!')),

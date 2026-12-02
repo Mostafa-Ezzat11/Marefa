@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../models/wish_list_course.dart';
+import 'package:marefa/student/models/wish_list_course.dart';
+
 
 class WishlistService {
   final _db = FirebaseFirestore.instance;
@@ -15,10 +16,9 @@ class WishlistService {
     final ref = _ref;
     if (ref == null) return Stream.value([]);
     return ref.snapshots().map(
-          (snap) => snap.docs
-              .map((d) => WishListCourse.fromMap(d.id, d.data()))
-              .toList(),
-        );
+      (snap) =>
+          snap.docs.map((d) => WishListCourse.fromMap(d.id, d.data())).toList(),
+    );
   }
 
   /// هل الكورس ده محفوظ في الـ Wishlist؟ (عشان القلب يتملي)
@@ -39,10 +39,7 @@ class WishlistService {
     if (snapshot.exists) {
       await doc.delete();
     } else {
-      await doc.set({
-        'courseName': course.courseName,
-        'price': course.price,
-      });
+      await doc.set({'courseName': course.courseName, 'price': course.price});
     }
   }
 

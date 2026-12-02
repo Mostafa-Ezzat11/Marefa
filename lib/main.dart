@@ -1,8 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:marefa/onboarding/splash_view.dart';
+import 'package:marefa/student/views/student_main_view.dart';
 
 
 import 'firebase_options.dart';
@@ -30,7 +30,7 @@ class Marefa extends StatelessWidget {
         fontFamily: 'OpenSans',
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: SplashView(), //Scaffold(
+      home: StudentMainView(), //Scaffold(
     );
   }
 }

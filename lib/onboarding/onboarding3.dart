@@ -5,10 +5,10 @@ class Onboarding3 extends StatefulWidget {
   const Onboarding3({super.key});
 
   @override
-  State<Onboarding3> createState() => _onboarding3();
+  State<Onboarding3> createState() => _Onboarding3();
 }
 
-class _onboarding3 extends State<Onboarding3> {
+class _Onboarding3 extends State<Onboarding3> {
   final int _currentIndex = 2;
 
   final int _totalDots = 3;

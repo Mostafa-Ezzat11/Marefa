@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/student/models/course.dart';
+import 'package:marefa/student/models/wish_list_course.dart';
 import 'package:marefa/student/services/course_service.dart';
-import 'package:marefa/student/services/favorite_service.dart';
+import 'package:marefa/student/services/wishlist_service.dart';
 import 'package:marefa/student/widgets/course_card.dart';
 import 'package:marefa/student/widgets/filter_chip_bar.dart';
 import 'package:marefa/student/widgets/home_search_bar.dart';
@@ -10,7 +11,6 @@ import 'package:marefa/student/widgets/home_search_bar.dart';
 class SearchView extends StatefulWidget {
   const SearchView({super.key, this.initialQuery = ''});
 
-  /// Text the search field starts with.
   final String initialQuery;
 
   @override
@@ -21,10 +21,9 @@ class _SearchViewState extends State<SearchView> {
   static const List<String> _filters = ['All', 'Free', 'Paid', 'Favorite'];
 
   final CourseService _courseService = CourseService();
-  final FavoriteService _favoriteService = FavoriteService();
+  final WishlistService _wishlistService = WishlistService();
 
   late final TextEditingController _controller;
-
   late Future<List<Course>> _coursesFuture;
 
   late String _query;
@@ -36,7 +35,6 @@ class _SearchViewState extends State<SearchView> {
 
     _query = widget.initialQuery;
     _controller = TextEditingController(text: widget.initialQuery);
-
     _coursesFuture = _courseService.fetchCourses();
   }
 
@@ -48,8 +46,7 @@ class _SearchViewState extends State<SearchView> {
 
   // ================= SEARCH & FILTER =================
 
-
-  List<Course> _getResults(List<Course> allCourses, Set<String> favoriteIds) {
+  List<Course> _getResults(List<Course> allCourses, Set<String> wishlistIds) {
     final query = _query.trim().toLowerCase();
 
     final matches = allCourses.where((course) {
@@ -59,7 +56,7 @@ class _SearchViewState extends State<SearchView> {
     return switch (_filterIndex) {
       1 => matches.where((course) => course.price == 0).toList(),
       2 => matches.where((course) => course.price > 0).toList(),
-      3 => matches.where((course) => favoriteIds.contains(course.id)).toList(),
+      3 => matches.where((course) => wishlistIds.contains(course.id)).toList(),
       _ => matches,
     };
   }
@@ -70,12 +67,10 @@ class _SearchViewState extends State<SearchView> {
     return FutureBuilder<List<Course>>(
       future: _coursesFuture,
       builder: (context, snapshot) {
-        // Loading courses
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        // Courses error
         if (snapshot.hasError) {
           return Center(
             child: Column(
@@ -97,25 +92,24 @@ class _SearchViewState extends State<SearchView> {
 
         final allCourses = snapshot.data ?? [];
 
-        // Listen to Firebase favorites
-        return StreamBuilder<List<String>>(
-          stream: _favoriteService.watchFavoriteCourseIds(),
-          builder: (context, favoriteSnapshot) {
-            // Loading favorites
-            if (favoriteSnapshot.connectionState == ConnectionState.waiting) {
+        // Listen to the same Wishlist used by CourseDetailsView.
+        return StreamBuilder<List<WishListCourse>>(
+          stream: _wishlistService.watchWishlist(),
+          builder: (context, wishlistSnapshot) {
+            if (wishlistSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
 
-            // Favorites error
-            if (favoriteSnapshot.hasError) {
+            if (wishlistSnapshot.hasError) {
               return const Center(child: Text('Failed to load favorites'));
             }
 
-            final favoriteIds = (favoriteSnapshot.data ?? []).toSet();
+            final wishlistIds = (wishlistSnapshot.data ?? [])
+                .map((course) => course.id)
+                .toSet();
 
-            final results = _getResults(allCourses, favoriteIds);
+            final results = _getResults(allCourses, wishlistIds);
 
-            // Empty results
             if (results.isEmpty) {
               return const Center(
                 child: Text(
@@ -125,7 +119,6 @@ class _SearchViewState extends State<SearchView> {
               );
             }
 
-            // Success
             return ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               itemCount: results.length,
@@ -141,7 +134,6 @@ class _SearchViewState extends State<SearchView> {
   }
 
   // ================= BUILD =================
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
