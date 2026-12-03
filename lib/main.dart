@@ -4,7 +4,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:marefa/onboarding/splash_view.dart';
 import 'package:marefa/student/views/student_main_view.dart';
 
-
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -13,7 +12,9 @@ Future<void> main() async {
 
   await Hive.openBox('settings');
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
   runApp(const Marefa());
 }
@@ -30,7 +31,7 @@ class Marefa extends StatelessWidget {
         fontFamily: 'OpenSans',
         scaffoldBackgroundColor: Colors.white,
       ),
-      home: StudentMainView(), //Scaffold(
+      home: SplashView(), //Scaffold(
     );
   }
 }

@@ -15,10 +15,12 @@ class AddCourseBasicInfoview extends StatefulWidget {
   const AddCourseBasicInfoview({super.key, this.initialCourse});
 
   @override
-  State<AddCourseBasicInfoview> createState() => _AddCourseBasicInfoviewstate();
+  State<AddCourseBasicInfoview> createState() =>
+      _AddCourseBasicInfoviewstate();
 }
 
-class _AddCourseBasicInfoviewstate extends State<AddCourseBasicInfoview> {
+class _AddCourseBasicInfoviewstate
+    extends State<AddCourseBasicInfoview> {
   final formKey = GlobalKey<FormState>();
 
   final titleController = TextEditingController();
@@ -311,10 +313,16 @@ class _AddCourseBasicInfoviewstate extends State<AddCourseBasicInfoview> {
 
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9A9B92)),
+      hintStyle: const TextStyle(
+        fontSize: 13,
+        color: Color(0xFF9A9B92),
+      ),
       filled: true,
       fillColor: const Color(0xFFFFFEFA),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 15,
+      ),
       border: border(AppColors.borderColor),
       enabledBorder: border(AppColors.borderColor),
       focusedBorder: border(AppColors.primaryColor, 1.5),
