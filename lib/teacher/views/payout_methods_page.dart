@@ -1,219 +1,343 @@
+
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
-import '../widgets/app_card.dart';
+import '../models/payout_method.dart';
+import '../models/withdrawal.dart';
+import '../services/payout_storage.dart';
+import 'add_payout_method_page.dart';
+import 'withdrawal_confirmation_page.dart';
 import '../widgets/primary_button.dart';
 
 class PayoutMethodsPage extends StatefulWidget {
-  const PayoutMethodsPage({super.key, this.availableBalance = 360});
+  final bool showHistoryInitially;
 
-  final double availableBalance;
+  const PayoutMethodsPage({
+    super.key,
+    this.showHistoryInitially = false,
+  });
 
   @override
   State<PayoutMethodsPage> createState() => _PayoutMethodsPageState();
 }
 
-class _PayoutMethod {
-  const _PayoutMethod({
-    required this.name,
-    required this.details,
-    required this.icon,
-  });
-
-  final String name;
-  final String details;
-  final IconData icon;
-}
-
 class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
-  final List<_PayoutMethod> _methods = [
-    const _PayoutMethod(
-      name: 'Vodafone Cash',
-      details: '010 •••• 4821',
-      icon: Icons.phone_android_rounded,
-    ),
-    const _PayoutMethod(
-      name: 'Visa',
-      details: '•••• •••• •••• 3094',
-      icon: Icons.credit_card_rounded,
-    ),
-  ];
+  final PayoutStorage _storage = PayoutStorage();
+  final TextEditingController _amountController = TextEditingController();
 
-  int _selectedIndex = 0;
+  List<PayoutMethod> _methods = [];
+  List<Withdrawal> _withdrawals = [];
+
+  String? _selectedId;
+  double _balance = 0;
+  bool _loading = true;
+  bool _showHistory = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _showHistory = widget.showHistoryInitially;
+    _loadData();
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _loading = true);
+
+    try {
+      await _storage.initializeDemoBalance();
+
+      final results = await Future.wait([
+        _storage.getBalance(),
+        _storage.getMethods(),
+        _storage.getWithdrawals(),
+      ]);
+
+      if (!mounted) return;
+
+      final methods = results[1] as List<PayoutMethod>;
+      final defaultMethods =
+      methods.where((method) => method.isDefault).toList();
+
+      setState(() {
+        _balance = results[0] as double;
+        _methods = methods;
+        _withdrawals = results[2] as List<Withdrawal>;
+
+        if (_selectedId == null ||
+            !methods.any((method) => method.id == _selectedId)) {
+          _selectedId = defaultMethods.isNotEmpty
+              ? defaultMethods.first.id
+              : (methods.isNotEmpty ? methods.first.id : null);
+        }
+
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load data: $e')),
+      );
+    }
+  }
 
   Future<void> _addMethod() async {
-    final formKey = GlobalKey<FormState>();
-    final accountController = TextEditingController();
-    final nameController = TextEditingController();
-    String type = 'Vodafone Cash';
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AddPayoutMethodPage(),
+      ),
+    );
 
-    final method = await showModalBottomSheet<_PayoutMethod>(
+    if (result == true) _loadData();
+  }
+
+  Future<void> _deleteMethod(PayoutMethod method) async {
+    final confirm = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            20 + MediaQuery.viewInsetsOf(context).bottom,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete payout method?'),
+        content: Text('Remove ${method.provider} from your payout methods?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
           ),
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Add payout method',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: type,
-                  decoration: const InputDecoration(
-                    labelText: 'Payment method',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Vodafone Cash',
-                      child: Text('Vodafone Cash'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Visa',
-                      child: Text('Visa / Mastercard'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'Bank account',
-                      child: Text('Bank account'),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      setSheetState(() => type = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Account holder name',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty
-                      ? 'Enter the account holder name'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: accountController,
-                  keyboardType: type == 'Vodafone Cash'
-                      ? TextInputType.phone
-                      : TextInputType.text,
-                  decoration: InputDecoration(
-                    labelText: switch (type) {
-                      'Vodafone Cash' => 'Wallet number',
-                      'Visa' => 'Card number',
-                      _ => 'Account number or IBAN',
-                    },
-                    border: const OutlineInputBorder(),
-                  ),
-                  validator: (value) =>
-                      value == null || value.trim().length < 6
-                      ? 'Enter valid account details'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                PrimaryButton(
-                  text: 'Save payout method',
-                  icon: Icons.add_card_rounded,
-                  onPressed: () {
-                    if (!formKey.currentState!.validate()) return;
-                    final rawDetails = accountController.text.trim();
-                    final isWallet = type == 'Vodafone Cash';
-                    final maskedDetails = isWallet
-                        ? _maskPhone(rawDetails)
-                        : '•••• ${rawDetails.substring(rawDetails.length - 4)}';
-                    Navigator.pop(
-                      sheetContext,
-                      _PayoutMethod(
-                        name: type,
-                        details:
-                            '${nameController.text.trim()} • $maskedDetails',
-                        icon: switch (type) {
-                          'Vodafone Cash' =>
-                            Icons.phone_android_rounded,
-                          'Visa' => Icons.credit_card_rounded,
-                          _ => Icons.account_balance_rounded,
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ],
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
             ),
           ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await _storage.deleteMethod(method.id);
+      if (_selectedId == method.id) _selectedId = null;
+      await _loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Delete failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _continueWithdrawal() async {
+    final amount = double.tryParse(_amountController.text.trim());
+
+    if (_selectedId == null) {
+      _showMessage('Please select a payout method.');
+      return;
+    }
+
+    if (amount == null || amount <= 0) {
+      _showMessage('Please enter a valid amount.');
+      return;
+    }
+
+    if (amount > _balance) {
+      _showMessage('Your balance is not enough for this withdrawal.');
+      return;
+    }
+
+    final method = _methods.firstWhere(
+          (item) => item.id == _selectedId,
+    );
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WithdrawalConfirmationPage(
+          amount: amount,
+          method: method,
         ),
       ),
     );
 
-    accountController.dispose();
-    nameController.dispose();
-    if (method == null || !mounted) return;
-    setState(() {
-      _methods.add(method);
-      _selectedIndex = _methods.length - 1;
-    });
+    if (mounted) _loadData();
   }
 
-  String _maskPhone(String phone) {
-    if (phone.length <= 4) return phone;
-    return '${phone.substring(0, 3)} •••• ${phone.substring(phone.length - 4)}';
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
-  void _requestPayout() {
-    if (_methods.isEmpty) return;
-    final method = _methods[_selectedIndex];
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: Icon(
-          Icons.check_circle_outline_rounded,
-          color: AppColors.primaryColor,
-          size: 36,
-        ),
-        title: const Text('Confirm withdrawal request'),
-        content: Text(
-          'We will send EGP ${widget.availableBalance.toStringAsFixed(2)} to ${method.name} (${method.details}).',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Back'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primaryColor,
+  Widget _sectionTitle(String title, {Widget? action}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.largeTextColor,
             ),
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Your withdrawal request has been submitted',
+          ),
+        ),
+        if (action != null) action,
+      ],
+    );
+  }
+
+  Widget _methodCard(PayoutMethod method) {
+    final selected = _selectedId == method.id;
+
+    return GestureDetector(
+      onTap: () => setState(() => _selectedId = method.id),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(
+            color: selected
+                ? AppColors.primaryColor
+                : AppColors.borderColor,
+            width: selected ? 1.7 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.primaryColor.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.account_balance_wallet_outlined,
+                color: AppColors.primaryColor,
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    method.provider,
+                    style: const TextStyle(
+                      color: AppColors.largeTextColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    method.displayDetails,
+                    style: const TextStyle(
+                      color: AppColors.subTextColor,
+                      fontSize: 13,
+                    ),
+                  ),
+                  if (method.isDefault)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Default method',
+                        style: TextStyle(
+                          color: AppColors.primaryColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Icon(
+                Icons.check_circle,
+                color: AppColors.primaryColor,
+              )
+            else
+              const Icon(
+                Icons.circle_outlined,
+                color: AppColors.subTextColor,
+              ),
+            IconButton(
+              onPressed: () => _deleteMethod(method),
+              icon: const Icon(
+                Icons.delete_outline,
+                color: Colors.redAccent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _historyCard(Withdrawal withdrawal) {
+    final isSuccess = withdrawal.status.toLowerCase() == 'success';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: (isSuccess
+                ? AppColors.primaryColor
+                : AppColors.orangeColor)
+                .withOpacity(0.12),
+            child: Icon(
+              isSuccess ? Icons.check_circle_outline : Icons.history,
+              color: isSuccess
+                  ? AppColors.primaryColor
+                  : AppColors.orangeColor,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  withdrawal.provider,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.largeTextColor,
                   ),
                 ),
-              );
-            },
-            child: const Text('Confirm'),
+                const SizedBox(height: 4),
+                Text(
+                  withdrawal.status,
+                  style: const TextStyle(
+                    color: AppColors.subTextColor,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'EGP ${withdrawal.amount.toStringAsFixed(2)}',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: AppColors.largeTextColor,
+            ),
           ),
         ],
       ),
@@ -225,33 +349,50 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
       appBar: AppBar(
+        title: const Text(
+          'Payout Methods',
+          style: TextStyle(
+            color: AppColors.largeTextColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: AppColors.backgroundColor,
-        title: const Text('Withdraw earnings'),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Container(
-              padding: const EdgeInsets.all(18),
+      body: _loading
+          ? const Center(
+        child: CircularProgressIndicator(
+          color: AppColors.primaryColor,
+        ),
+      )
+          : RefreshIndicator(
+        color: AppColors.primaryColor,
+        onRefresh: _loadData,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.primaryColor,
-                borderRadius: BorderRadius.circular(16),
+                gradient: const LinearGradient(
+                  colors: [
+                    AppColors.primaryColor,
+                    AppColors.primaryDarkColor,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Available balance',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                    ),
+                    'Available Balance',
+                    style: TextStyle(color: Colors.white70),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 9),
                   Text(
-                    'EGP ${widget.availableBalance.toStringAsFixed(2)}',
+                    'EGP ${_balance.toStringAsFixed(2)}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 28,
@@ -261,110 +402,127 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Choose a payout method',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              TextButton.icon(
+            const SizedBox(height: 25),
+
+            _sectionTitle(
+              'Payout Methods',
+              action: TextButton.icon(
                 onPressed: _addMethod,
                 icon: const Icon(Icons.add),
-                label: const Text('Add new'),
+                label: const Text('Add New'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primaryColor,
+                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...List.generate(_methods.length, (index) {
-            final method = _methods[index];
-            final selected = index == _selectedIndex;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => setState(() => _selectedIndex = index),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: selected
-                          ? AppColors.primaryColor
-                          : Colors.transparent,
-                      width: 1.5,
+            ),
+            const SizedBox(height: 13),
+
+            if (_methods.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.borderColor),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 38,
+                      color: AppColors.primaryColor,
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: AppCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Icon(
-                            method.icon,
-                            color: AppColors.primaryColor,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  method.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.largeTextColor,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  method.details,
-                                  style: TextStyle(
-                                    color: AppColors.subTextColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            selected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            color: selected
-                                ? AppColors.primaryColor
-                                : AppColors.subTextColor,
-                          ),
-                        ],
+                    SizedBox(height: 10),
+                    Text(
+                      'No payout methods yet',
+                      style: TextStyle(
+                        color: AppColors.largeTextColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Add a wallet to receive your payouts.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.subTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ..._methods.map(_methodCard),
+
+            const SizedBox(height: 22),
+            _sectionTitle('Withdrawal Amount'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountController,
+              keyboardType:
+              const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                hintText: 'Enter amount',
+                prefixText: 'EGP ',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide:
+                  const BorderSide(color: AppColors.borderColor),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide:
+                  const BorderSide(color: AppColors.borderColor),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: AppColors.primaryColor,
+                    width: 1.5,
                   ),
                 ),
               ),
-            );
-          }),
-          const SizedBox(height: 20),
-          PrimaryButton(
-            text: 'Confirm withdrawal',
-            icon: Icons.payments_rounded,
-            onPressed: _requestPayout,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Please make sure your payout details are correct before confirming.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.subTextColor,
-              fontSize: 12,
             ),
-          ),
-        ],
+            const SizedBox(height: 17),
+            PrimaryButton(
+              text: 'Continue',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: _continueWithdrawal,
+            ),
+            const SizedBox(height: 25),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _sectionTitle('Withdrawal History'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() => _showHistory = !_showHistory);
+                  },
+                  child: Text(
+                    _showHistory ? 'Hide' : 'View',
+                    style: const TextStyle(
+                      color: AppColors.primaryColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_showHistory) ...[
+              const SizedBox(height: 10),
+              if (_withdrawals.isEmpty)
+                const Text(
+                  'No withdrawal history yet.',
+                  style: TextStyle(color: AppColors.subTextColor),
+                )
+              else
+                ..._withdrawals.map(_historyCard),
+            ],
+          ],
+        ),
       ),
     );
   }
