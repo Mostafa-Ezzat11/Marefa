@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
+import 'package:marefa/student/views/news_view.dart';
 import 'package:marefa/student/views/search_view.dart';
 
 class HeroBanner extends StatelessWidget {
@@ -20,7 +21,10 @@ class HeroBanner extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
+            colors: [
+              AppColors.primaryDarkColor,
+              AppColors.primaryColor,
+            ],
           ),
         ),
         child: Stack(
@@ -38,9 +42,9 @@ class HeroBanner extends StatelessWidget {
                 right: 16,
                 bottom: 8,
                 child: Icon(
-                  Icons.psychology_alt_rounded,
+                  Icons.trending_up,
                   size: 110,
-                  color: Colors.white.withValues(alpha: 0.12),
+                  color: Colors.white.withValues(alpha: 0.2),
                 ),
               ),
             Align(
@@ -52,7 +56,7 @@ class HeroBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Learn New Skills\nBuild Your Future',
+                      'Stay Updated \nBusiness & Tech News',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -76,7 +80,9 @@ class HeroBanner extends StatelessWidget {
                             borderRadius: BorderRadius.circular(30),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
+                                color: Colors.black.withValues(
+                                  alpha: 0.15,
+                                ),
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),
                               ),
@@ -90,7 +96,8 @@ class HeroBanner extends StatelessWidget {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => const SearchView(),
+                                    builder: (context) =>
+                                        const BusinessTechNewsView(),
                                   ),
                                 );
                               },
@@ -100,7 +107,7 @@ class HeroBanner extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 child: Text(
-                                  'Explore Courses',
+                                  'Read Latest News',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
