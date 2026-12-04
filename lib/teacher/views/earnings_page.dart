@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../constants.dart';
-import '../widgets/app_card.dart';
-import '../widgets/earnings_overview_card.dart';
-import '../models/earnings_period.dart';
-import '../models/stat_item.dart';
-import '../widgets/stats_grid.dart';
+import '../services/payout_storage.dart';
 import '../widgets/primary_button.dart';
 import 'payout_methods_page.dart';
 
@@ -16,65 +13,318 @@ class EarningsPage extends StatefulWidget {
 }
 
 class _EarningsPageState extends State<EarningsPage> {
-  // Replace with real data from your API / state management.
-  static const _stats = [
-    StatItem(
-      icon: Icons.account_balance_wallet_rounded,
-      color: AppColors.primaryColor,
-      value: 'EGP 2,480',
-      label: 'Total Earnings',
-    ),
-    StatItem(
-      icon: Icons.calendar_month_rounded,
-      color: AppColors.orangeColor,
-      value: 'EGP 680',
-      label: 'This Month',
-    ),
-    StatItem(
-      icon: Icons.hourglass_bottom_rounded,
-      color: AppColors.orangeColor,
-      value: 'EGP 320',
-      label: 'Pending Payouts',
-    ),
-    StatItem(
-      icon: Icons.shopping_bag_rounded,
-      color: AppColors.primaryColor,
-      value: '52',
-      label: 'Total Sales',
-    ),
-  ];
+  final PayoutStorage _storage = PayoutStorage();
 
-  static const _periods = [
-    EarningsPeriod(
-      label: 'Last 7 days',
-      chartLabels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-      chartValues: [120, 210, 150, 260, 190, 340, 280],
-    ),
-    EarningsPeriod(
-      label: 'Last 30 days',
-      chartLabels: [
-        '1',
-        '3',
-        '6',
-        '9',
-        '12',
-        '15',
-        '18',
-        '21',
-        '24',
-        '27',
-        '30',
+  Future<double>? _balanceFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _balanceFuture = _initializeBalance();
+  }
+
+  Future<double> _initializeBalance() async {
+    await _storage.initializeDemoBalance();
+    return _storage.getBalance();
+  }
+
+  Future<void> _refreshBalance() async {
+    final newFuture = _initializeBalance();
+
+    if (!mounted) return;
+
+    setState(() {
+      _balanceFuture = newFuture;
+    });
+
+    try {
+      await newFuture;
+    } catch (_) {
+      // يعرض FutureBuilder رسالة الخطأ.
+    }
+  }
+
+  Widget _statCard({
+    required String title,
+    required String value,
+    required IconData icon,
+    Color? iconColor,
+  }) {
+    final color = iconColor ?? AppColors.primaryColor;
+
+    return Container(
+      width: double.infinity,
+      height: 155,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                color: AppColors.largeTextColor,
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.subTextColor,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _balanceCard(double balance) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            AppColors.primaryColor,
+            AppColors.primaryDarkColor,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDarkColor.withValues(alpha: 0.18),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.account_balance_wallet_outlined,
+                color: Colors.white,
+                size: 23,
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'Available Balance',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'EGP',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              balance.toStringAsFixed(2),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          PrimaryButton(
+            text: 'Withdraw Money',
+            icon: Icons.arrow_upward_rounded,
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const PayoutMethodsPage(),
+                ),
+              );
+
+              if (mounted) {
+                await _refreshBalance();
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _balanceSection() {
+    return FutureBuilder<double>(
+      future: _balanceFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            height: 190,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primaryColor,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: const CircularProgressIndicator(
+              color: Colors.white,
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.red,
+                  size: 30,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Could not load balance:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.red),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _refreshBalance,
+                  child: const Text(
+                    'Try Again',
+                    style: TextStyle(color: AppColors.primaryColor),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return _balanceCard(snapshot.data ?? 0);
+      },
+    );
+  }
+
+  Widget _overviewSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Overview',
+          style: TextStyle(
+            color: AppColors.largeTextColor,
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 4,
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 155,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+          itemBuilder: (context, index) {
+            switch (index) {
+              case 0:
+                return _statCard(
+                  title: 'Total Earnings',
+                  value: 'EGP 2,480',
+                  icon: Icons.trending_up,
+                );
+
+              case 1:
+                return _statCard(
+                  title: 'This Month',
+                  value: 'EGP 680',
+                  icon: Icons.calendar_month,
+                  iconColor: AppColors.orangeColor,
+                );
+
+              case 2:
+                return _statCard(
+                  title: 'Pending Payouts',
+                  value: 'EGP 320',
+                  icon: Icons.hourglass_bottom,
+                  iconColor: AppColors.orangeColor,
+                );
+
+              default:
+                return _statCard(
+                  title: 'Total Sales',
+                  value: '52',
+                  icon: Icons.shopping_bag_outlined,
+                );
+            }
+          },
+        ),
       ],
-      chartValues: [90, 210, 130, 110, 200, 170, 260, 230, 150, 240, 370],
-    ),
-  ];
+    );
+  }
 
-  late EarningsPeriod _selectedPeriod = _periods[1];
-
-  void _openPayoutMethods() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const PayoutMethodsPage(availableBalance: 360),
+  void _openWithdrawalHistory() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            const PayoutMethodsPage(showHistoryInitially: true),
       ),
     );
   }
@@ -83,80 +333,74 @@ class _EarningsPageState extends State<EarningsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildTopBar(),
-              const SizedBox(height: 16),
-              const StatsGrid(items: _stats),
-              const SizedBox(height: 20),
-              AppCard(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Available to Withdraw',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'EGP 360.00',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.largeTextColor,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    PrimaryButton(
-                      text: 'Request Payout',
-                      icon: Icons.north_east_rounded,
-                      onPressed: _openPayoutMethods,
-                    ),
-                  ],
+
+      appBar: AppBar(
+        title: const Text(
+          'Earnings',
+          style: TextStyle(
+            color: AppColors.largeTextColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: AppColors.backgroundColor,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+
+      body: RefreshIndicator(
+        color: AppColors.primaryColor,
+        onRefresh: _refreshBalance,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Your earnings',
+              style: TextStyle(
+                color: AppColors.largeTextColor,
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 6),
+
+            const Text(
+              'Track your income and manage your withdrawals.',
+              style: TextStyle(
+                color: AppColors.subTextColor,
+                fontSize: 14,
+              ),
+            ),
+
+            const SizedBox(height: 22),
+
+            _balanceSection(),
+
+            const SizedBox(height: 26),
+
+            _overviewSection(),
+
+            const SizedBox(height: 20),
+
+            OutlinedButton.icon(
+              onPressed: _openWithdrawalHistory,
+              icon: const Icon(Icons.receipt_long),
+              label: const Text('View Withdrawal History'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primaryColor,
+                side: const BorderSide(color: AppColors.primaryColor),
+                minimumSize: const Size(double.infinity, 52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              const SizedBox(height: 20),
-              EarningsOverviewCard(
-                periods: _periods,
-                selected: _selectedPeriod,
-                onPeriodChanged: (p) => setState(() => _selectedPeriod = p),
-              ),
-            ],
-          ),
+            ),
+
+            const SizedBox(height: 20),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return Row(
-      children: [
-        const Text(
-          'Sales Overview',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: AppColors.largeTextColor,
-          ),
-        ),
-        const Spacer(),
-        IconButton(
-          onPressed: () {},
-          icon: const Icon(
-            Icons.more_vert_rounded,
-            color: AppColors.largeTextColor,
-          ),
-        ),
-      ],
     );
   }
 }
