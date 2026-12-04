@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants.dart';
-import '../models/activity_item.dart';
+import '../widgets/activity_item.dart';
 import 'app_card.dart';
 import 'icon_badge.dart';
 

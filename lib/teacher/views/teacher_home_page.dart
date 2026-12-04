@@ -1,18 +1,21 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:marefa/teacher/models/activity_item.dart';
-import 'package:marefa/teacher/models/stat_item.dart';
-import 'package:marefa/teacher/views/add_course_basic_info_view.dart';
+
 import '../../constants.dart';
+import '../widgets/activity_item.dart';
+import '../models/stat_item.dart';
+import '../models/course_card.dart';
+
 import '../widgets/activity_tile.dart';
 import '../widgets/home_header.dart';
 import '../widgets/section_header.dart';
 import '../widgets/stats_grid.dart';
-import '../widgets/primary_button.dart';
+import 'instructor_courses_view.dart';
+
 
 class TeacherHomePage extends StatelessWidget {
   const TeacherHomePage({super.key});
 
-  // Replace with real data from your API / state management.
   static const _stats = [
     StatItem(
       icon: Icons.groups_rounded,
@@ -75,30 +78,69 @@ class TeacherHomePage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HomeHeader(),
+
               const SizedBox(height: 16),
+
               _buildGreeting(),
+
               const SizedBox(height: 20),
-              PrimaryButton(
-                text: 'Create Course',
-                icon: Icons.add_circle_outline_rounded,
-                onPressed: () {
+
+              const StatsGrid(items: _stats),
+
+              const SizedBox(height: 24),
+
+              // My Courses Section
+              SectionHeader(
+                title: 'My Courses',
+                actionText: 'View all',
+                onActionTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => AddCourseBasicInfoview(),
+                      builder: (context) =>
+                      const InstructorCoursesview(),
                     ),
                   );
                 },
+
+
               ),
-              const SizedBox(height: 20),
-              const StatsGrid(items: _stats),
+
+
+              const SizedBox(height: 12),
+
+              Column(
+                children: [
+                  CourseCard(
+                    id: 'design',
+                    name: 'Design',
+                    icon: Icons.draw_outlined,
+                    iconColor: AppColors.primaryColor,
+                    backgroundColor: const Color(0xFFD5E5D9),
+                    onEdit: () {},
+                  ),
+                  const SizedBox(height: 12),
+                  CourseCard(
+                    id: 'flutter',
+                    name: 'Flutter Development',
+                    icon: Icons.phone_android_rounded,
+                    iconColor: Colors.blue,
+                    backgroundColor: const Color(0xFFDCE9F9),
+                    onEdit: () {},
+                  ),
+                ],
+              ),
+
               const SizedBox(height: 24),
+
               SectionHeader(
                 title: 'Recent Activity',
-                actionText: 'View all',
-                onActionTap: () {},
+
               ),
+
+
               const SizedBox(height: 12),
+
               _buildActivities(),
             ],
           ),
@@ -108,21 +150,30 @@ class TeacherHomePage extends StatelessWidget {
   }
 
   Widget _buildGreeting() {
-    return const Column(
+    final user = FirebaseAuth.instance.currentUser;
+    final rawName = user?.displayName?.trim();
+    final firstName = (rawName != null && rawName.isNotEmpty)
+        ? rawName.split(' ').first
+        : 'Teacher';
+
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Hello, Ahmed! 👋',
-          style: TextStyle(
+          'Hello, $firstName! 👋',
+          style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
             color: AppColors.largeTextColor,
           ),
         ),
-        SizedBox(height: 4),
-        Text(
+        const SizedBox(height: 4),
+        const Text(
           'Keep inspiring. Keep teaching.',
-          style: TextStyle(fontSize: 14, color: Colors.black54),
+          style: TextStyle(
+            fontSize: 14,
+            color: Colors.black54,
+          ),
         ),
       ],
     );
@@ -133,9 +184,8 @@ class TeacherHomePage extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: _activities.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, index) =>
-          ActivityTile(item: _activities[index]),
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, index) => ActivityTile(item: _activities[index]),
     );
   }
 }

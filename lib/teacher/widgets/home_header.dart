@@ -39,11 +39,6 @@ class HomeHeader extends StatelessWidget {
           ),
         ),
         const Spacer(),
-        IconButton(
-          onPressed: onNotificationTap,
-          icon: const Icon(Icons.notifications_none_rounded,
-              color: AppColors.largeTextColor),
-        ),
       ],
     );
   }
