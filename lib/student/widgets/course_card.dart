@@ -1,10 +1,15 @@
+
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/student/models/course.dart';
 import 'package:marefa/student/views/course_details_view.dart';
 
 class CourseCard extends StatelessWidget {
-  const CourseCard({super.key, required this.course, this.onTap});
+  const CourseCard({
+    super.key,
+    required this.course,
+    this.onTap,
+  });
 
   final Course course;
   final VoidCallback? onTap;
@@ -12,14 +17,16 @@ class CourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => CourseDetailsView(course: course),
-          ),
-        );
-      },
+      onTap: onTap ??
+          () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    CourseDetailsView(course: course),
+              ),
+            );
+          },
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -31,8 +38,10 @@ class CourseCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _CourseThumbnail(imageAsset: course.image),
+            _CourseThumbnail(imageUrl: course.image),
+
             const SizedBox(width: 12),
+
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,31 +62,8 @@ class CourseCard extends StatelessWidget {
 
                   Row(
                     children: [
-                      // if (course.hasRating) ...[
-                      //   const Icon(
-                      //     Icons.star_border_rounded,
-                      //     size: 16,
-                      //     color: HomeColors.star,
-                      //   ),
-                      //   const SizedBox(width: 4),
-                      //   Text(
-                      //     course.rating!.toStringAsFixed(1),
-                      //     style: const TextStyle(
-                      //       fontSize: 13,
-                      //       fontWeight: FontWeight.w500,
-                      //       color: AppColors.largeTextColor,
-                      //     ),
-                      //   ),
-                      //   const SizedBox(width: 4),
-                      //   // Text(
-                      //     '(${course.formattedReviewCount})',
-                      //     style: const TextStyle(
-                      //       fontSize: 12,
-                      //       color: HomeColors.mutedText,
-                      //     ),
-                      //   ),
-                      // ],
                       const Spacer(),
+
                       Text(
                         course.formattedPrice,
                         style: const TextStyle(
@@ -98,11 +84,13 @@ class CourseCard extends StatelessWidget {
   }
 }
 
-// Bet3red sora soghayara lel course, w law mesh mawgooda betzhar sora badelaha.
+// Displays the course image from its Firestore URL.
 class _CourseThumbnail extends StatelessWidget {
-  const _CourseThumbnail({this.imageAsset});
+  const _CourseThumbnail({
+    this.imageUrl,
+  });
 
-  final String? imageAsset;
+  final String? imageUrl;
 
   static const double _size = 68;
 
@@ -111,23 +99,31 @@ class _CourseThumbnail extends StatelessWidget {
     const placeholder = ColoredBox(
       color: AppColors.primaryDarkColor,
       child: Center(
-        child: Icon(Icons.code_rounded, color: Colors.white54, size: 28),
+        child: Icon(
+          Icons.code_rounded,
+          color: Colors.white54,
+          size: 28,
+        ),
       ),
     );
 
-    final asset = imageAsset;
+    final url = imageUrl?.trim() ?? '';
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
         width: _size,
         height: _size,
-        child: asset == null
+        child: url.isEmpty
             ? placeholder
-            : Image.asset(
-                asset,
+            : Image.network(
+                url,
+                width: _size,
+                height: _size,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => placeholder,
+                errorBuilder: (context, error, stackTrace) {
+                  return placeholder;
+                },
               ),
       ),
     );

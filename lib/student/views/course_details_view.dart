@@ -1,3 +1,4 @@
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
@@ -13,7 +14,9 @@ import 'package:marefa/student/widgets/course_materials_section.dart';
 import 'package:marefa/student/widgets/info_chip.dart';
 import 'package:marefa/student/widgets/instructor_tile.dart';
 import 'package:marefa/student/widgets/lesson_card.dart';
+import 'package:marefa/teacher/views/course_video_view.dart';
 
+// import 'course_video_view.dart';
 import 'course_videos_view.dart';
 
 class CourseDetailsView extends StatefulWidget {
@@ -25,18 +28,13 @@ class CourseDetailsView extends StatefulWidget {
   State<CourseDetailsView> createState() => _CourseDetailsViewState();
 }
 
-//////////////////////////////////////////////////////////////////////////
-
 class _CourseDetailsViewState extends State<CourseDetailsView> {
   final CourseService _courseService = CourseService();
 
   late Future<({List<LessonModel> lessons, List<CourseFileModel> files})>
-  _contentFuture;
+      _contentFuture;
 
-  /// 0 = Videos, 1 = Course Files.
   int _switcherTabIndex = 0;
-
-  /// Stores the selected lesson index.
   int _selectedLessonIndex = 0;
 
   @override
@@ -50,6 +48,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
   Widget build(BuildContext context) {
     final course = widget.course;
     final mutedText = AppColors.largeTextColor.withValues(alpha: 0.6);
+
     final level = course.level;
     final duration = course.durationLabel;
     final instructorName = course.instructorName;
@@ -58,8 +57,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
     return Scaffold(
       body: Column(
         children: [
-          // Image of course
-          _Header(imageAsset: course.image, course: course),
+          _Header(imageUrl: course.image),
 
           Expanded(
             child: SingleChildScrollView(
@@ -81,9 +79,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                           ),
                         ),
                       ),
-
                       const SizedBox(width: 8),
-
                       _WishlistHeart(course: course),
                     ],
                   ),
@@ -124,7 +120,6 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
 
                   const SizedBox(height: 20),
 
-                  // Course Content
                   _buildCourseContent(),
                 ],
               ),
@@ -136,18 +131,20 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: SizedBox(height: 52, child: _EnrollButton(course: course)),
+          child: SizedBox(
+            height: 52,
+            child: _EnrollButton(course: course),
+          ),
         ),
       ),
     );
   }
 
-//========    Course Content    ====================
+  // ================= Course Content =================
 
   Widget _buildCourseContent() {
     return FutureBuilder<
-      ({List<LessonModel> lessons, List<CourseFileModel> files})
-    >(
+        ({List<LessonModel> lessons, List<CourseFileModel> files})>(
       future: _contentFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -170,7 +167,8 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                 TextButton(
                   onPressed: () {
                     setState(() {
-                      _contentFuture = _courseService.fetchCourseContent(
+                      _contentFuture =
+                          _courseService.fetchCourseContent(
                         widget.course.id,
                       );
                     });
@@ -204,20 +202,38 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
 
             if (_switcherTabIndex == 0)
               if (lessons.isEmpty)
-                const Center(child: Text('No lessons available yet.'))
+                const Center(
+                  child: Text('No lessons available yet.'),
+                )
               else
                 for (var i = 0; i < lessons.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: GestureDetector(
                       onTap: () {
-                        setState(() => _selectedLessonIndex = i);
+                        final lesson = lessons[i];
+
+                        if (lesson.videoUrl == null ||
+                            lesson.videoUrl!.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Video link is not available',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
+                        setState(() {
+                          _selectedLessonIndex = i;
+                        });
 
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => CourseVideosView(
-                              courseId: widget.course.id,
-                              courseTitle: widget.course.title,
+                            builder: (_) => CourseVideoView(
+                              videoUrl: lesson.videoUrl!,
+                              title: lesson.title,
                             ),
                           ),
                         );
@@ -229,7 +245,9 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                     ),
                   )
             else if (files.isEmpty)
-              const Center(child: Text('No files available yet.'))
+              const Center(
+                child: Text('No files available yet.'),
+              )
             else
               CourseMaterialsSection(files: files),
           ],
@@ -238,19 +256,19 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
     );
   }
 }
-//========    Course image     =====================
-class _Header extends StatelessWidget {
-  const _Header({this.imageAsset, required this.course});
 
-  final String? imageAsset;
-  final Course course;
+// ================= Course Image =================
+
+class _Header extends StatelessWidget {
+  const _Header({this.imageUrl});
+
+  final String? imageUrl;
 
   static const double _imageHeight = 180;
 
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    final asset = imageAsset;
 
     return SizedBox(
       height: _imageHeight + topInset,
@@ -263,15 +281,25 @@ class _Header extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [AppColors.primaryDarkColor, AppColors.primaryColor],
+                colors: [
+                  AppColors.primaryDarkColor,
+                  AppColors.primaryColor,
+                ],
               ),
             ),
           ),
-          if (asset != null)
-            Image.asset(
-              asset,
+
+          if (imageUrl != null && imageUrl!.isNotEmpty)
+            Image.network(
+              imageUrl!,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const Center(
+                child: Icon(
+                  Icons.school_outlined,
+                  size: 72,
+                  color: Colors.white24,
+                ),
+              ),
             )
           else
             const Center(
@@ -281,6 +309,7 @@ class _Header extends StatelessWidget {
                 color: Colors.white24,
               ),
             ),
+
           Positioned(
             top: topInset + 8,
             left: 12,
@@ -299,7 +328,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-//========    Heart saved in Wishlist    ===========
+// ================= Wishlist =================
+
 class _WishlistHeart extends StatelessWidget {
   const _WishlistHeart({required this.course});
 
@@ -318,7 +348,9 @@ class _WishlistHeart extends StatelessWidget {
           onPressed: () async {
             if (FirebaseAuth.instance.currentUser == null) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Please log in first')),
+                const SnackBar(
+                  content: Text('Please log in first'),
+                ),
               );
               return;
             }
@@ -336,14 +368,18 @@ class _WishlistHeart extends StatelessWidget {
 
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Failed to update wishlist. Please try again.'),
+                  content: Text(
+                    'Failed to update wishlist. Please try again.',
+                  ),
                 ),
               );
 
               debugPrint('Wishlist update error: $e');
             }
           },
-          icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+          icon: Icon(
+            saved ? Icons.favorite : Icons.favorite_border,
+          ),
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
             foregroundColor: saved ? Colors.red : Colors.black,
@@ -354,7 +390,8 @@ class _WishlistHeart extends StatelessWidget {
   }
 }
 
-//========     Enrollment button     ===============
+// ================= Enrollment =================
+
 class _EnrollButton extends StatelessWidget {
   const _EnrollButton({required this.course});
 
@@ -373,7 +410,9 @@ class _EnrollButton extends StatelessWidget {
           onPressed: () async {
             if (FirebaseAuth.instance.currentUser == null) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Please log in first')),
+                const SnackBar(
+                  content: Text('Please log in first'),
+                ),
               );
               return;
             }
@@ -392,7 +431,9 @@ class _EnrollButton extends StatelessWidget {
 
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('You are now enrolled!')),
+                  const SnackBar(
+                    content: Text('You are now enrolled!'),
+                  ),
                 );
               }
             }

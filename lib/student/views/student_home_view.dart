@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/general%20pages/services/auth_service.dart';
@@ -12,8 +13,6 @@ import 'package:marefa/student/widgets/home_search_bar.dart';
 import 'package:marefa/student/widgets/section_header.dart';
 import 'package:marefa/teacher/widgets/home_header.dart';
 
-
-
 class StudentHomeView extends StatefulWidget {
   const StudentHomeView({super.key});
 
@@ -22,7 +21,6 @@ class StudentHomeView extends StatefulWidget {
 }
 
 class _StudentHomeViewState extends State<StudentHomeView> {
-
 
   static const List<CourseCategory> _categories = [
     CourseCategory(
@@ -61,26 +59,35 @@ class _StudentHomeViewState extends State<StudentHomeView> {
       backgroundColor: Color(0xFFF5EED5),
     ),
   ];
+
   String? _selectedCategoryId;
 
   final CourseService _courseService = CourseService();
-  late Future<List<Course>> _coursesFuture;
 
+  late Future<List<Course>> _coursesFuture;
   late Future<String> _userNameFuture;
 
   @override
   void initState() {
     super.initState();
-    _coursesFuture = _courseService.fetchCourses();
-    _userNameFuture = AuthService.instance.getStudentName();
 
+    _coursesFuture = _courseService.fetchCourses();
+
+    _userNameFuture = AuthService.instance.getStudentName();
+  }
+
+  // Reload published courses.
+  void _reloadCourses() {
+    setState(() {
+      _coursesFuture = _courseService.fetchCourses();
+    });
   }
 
   Widget _buildCoursesSection() {
     return FutureBuilder<List<Course>>(
       future: _coursesFuture,
-
       builder: (context, snapshot) {
+
         // Loading
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
@@ -95,17 +102,22 @@ class _StudentHomeViewState extends State<StudentHomeView> {
         if (snapshot.hasError) {
           return Center(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20 , vertical: 40),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 40,
+              ),
               child: Column(
                 children: [
-                  Center(child: const Text('Something went wrong!', style: TextStyle(fontSize: 18),)),
+                  const Text(
+                    'Something went wrong!',
+                    style: TextStyle(fontSize: 18),
+                  ),
                   TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _coursesFuture = _courseService.fetchCourses();
-                      });
-                    },
-                    child: const Text('Try Again', style: TextStyle(fontSize: 18),),
+                    onPressed: _reloadCourses,
+                    child: const Text(
+                      'Try Again',
+                      style: TextStyle(fontSize: 18),
+                    ),
                   ),
                 ],
               ),
@@ -115,17 +127,25 @@ class _StudentHomeViewState extends State<StudentHomeView> {
 
         final allCourses = snapshot.data ?? [];
 
+        // Filter courses by selected category.
         final courses = _selectedCategoryId == null
             ? allCourses
-            : allCourses
-                  .where((course) => course.categoryId == _selectedCategoryId)
-                  .toList();
+            : allCourses.where((course) {
+                return course.categoryId == _selectedCategoryId;
+              }).toList();
+
         // Empty
         if (courses.isEmpty) {
           return const Center(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20 , vertical: 40),
-              child: Text('No courses available yet.' , style: TextStyle(fontSize: 18),),
+              padding: EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 40,
+              ),
+              child: Text(
+                'No courses available yet.',
+                style: TextStyle(fontSize: 18),
+              ),
             ),
           );
         }
@@ -148,7 +168,7 @@ class _StudentHomeViewState extends State<StudentHomeView> {
     return FutureBuilder<String>(
       future: _userNameFuture,
       builder: (_, snapshot) {
-        final userName =  snapshot.data ?? 'Student';
+        final userName = snapshot.data ?? 'Student';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,7 +184,10 @@ class _StudentHomeViewState extends State<StudentHomeView> {
             const SizedBox(height: 4),
             const Text(
               'Keep Studying. Keep Learning.',
-              style: TextStyle(fontSize: 14, color: Colors.black54),
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.black54,
+              ),
             ),
           ],
         );
@@ -189,7 +212,9 @@ class _StudentHomeViewState extends State<StudentHomeView> {
             HomeSearchBar(
               readOnly: true,
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SearchView()),
+                MaterialPageRoute<void>(
+                  builder: (_) => const SearchView(),
+                ),
               ),
             ),
 
@@ -199,9 +224,9 @@ class _StudentHomeViewState extends State<StudentHomeView> {
 
             const SizedBox(height: 24),
 
-            Text(
+            const Text(
               'Categories',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.largeTextColor,
@@ -215,13 +240,15 @@ class _StudentHomeViewState extends State<StudentHomeView> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _categories.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 16),
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: 16),
                 itemBuilder: (_, index) {
                   final category = _categories[index];
 
                   return CategoryItem(
                     category: category,
-                    isSelected: _selectedCategoryId == category.id,
+                    isSelected:
+                        _selectedCategoryId == category.id,
                     onTap: () {
                       setState(() {
                         if (_selectedCategoryId == category.id) {
@@ -249,5 +276,3 @@ class _StudentHomeViewState extends State<StudentHomeView> {
     );
   }
 }
-
-
