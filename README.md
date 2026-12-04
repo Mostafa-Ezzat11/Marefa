@@ -19,10 +19,8 @@
 - [Architecture](#architecture)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
-- [Screenshots](#screenshots)
 - [Design System](#design-system)
 - [Future Improvements](#future-improvements)
-- [Team](#team)
 
 ---
 
