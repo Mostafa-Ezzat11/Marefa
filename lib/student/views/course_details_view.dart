@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
@@ -16,7 +15,6 @@ import 'package:marefa/student/widgets/instructor_tile.dart';
 import 'package:marefa/student/widgets/lesson_card.dart';
 import 'package:marefa/teacher/views/course_video_view.dart';
 
-// import 'course_video_view.dart';
 import 'course_videos_view.dart';
 
 class CourseDetailsView extends StatefulWidget {
@@ -31,8 +29,10 @@ class CourseDetailsView extends StatefulWidget {
 class _CourseDetailsViewState extends State<CourseDetailsView> {
   final CourseService _courseService = CourseService();
 
-  late Future<({List<LessonModel> lessons, List<CourseFileModel> files})>
-      _contentFuture;
+  late Future<
+    ({List<LessonModel> lessons, List<CourseFileModel> files})
+  >
+  _contentFuture;
 
   int _switcherTabIndex = 0;
   int _selectedLessonIndex = 0;
@@ -41,7 +41,9 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
   void initState() {
     super.initState();
 
-    _contentFuture = _courseService.fetchCourseContent(widget.course.id);
+    _contentFuture = _courseService.fetchCourseContent(
+      widget.course.id,
+    );
   }
 
   @override
@@ -143,8 +145,36 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
   // ================= Course Content =================
 
   Widget _buildCourseContent() {
+    return StreamBuilder<bool>(
+      stream: MyCoursesService().watchIsEnrolled(widget.course.id),
+      builder: (context, enrollmentSnapshot) {
+        if (enrollmentSnapshot.connectionState ==
+            ConnectionState.waiting) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        final enrolled = enrollmentSnapshot.data ?? false;
+
+        // المحتوى مقفول قبل الاشتراك
+        if (!enrolled) {
+          return const _LockedCourseContent();
+        }
+
+        // عرض المحتوى بعد الاشتراك
+        return _buildUnlockedCourseContent();
+      },
+    );
+  }
+
+  Widget _buildUnlockedCourseContent() {
     return FutureBuilder<
-        ({List<LessonModel> lessons, List<CourseFileModel> files})>(
+      ({List<LessonModel> lessons, List<CourseFileModel> files})
+    >(
       future: _contentFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -167,10 +197,8 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                 TextButton(
                   onPressed: () {
                     setState(() {
-                      _contentFuture =
-                          _courseService.fetchCourseContent(
-                        widget.course.id,
-                      );
+                      _contentFuture = _courseService
+                          .fetchCourseContent(widget.course.id);
                     });
                   },
                   child: const Text(
@@ -202,9 +230,7 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
 
             if (_switcherTabIndex == 0)
               if (lessons.isEmpty)
-                const Center(
-                  child: Text('No lessons available yet.'),
-                )
+                const Center(child: Text('No lessons available yet.'))
               else
                 for (var i = 0; i < lessons.length; i++)
                   Padding(
@@ -245,14 +271,99 @@ class _CourseDetailsViewState extends State<CourseDetailsView> {
                     ),
                   )
             else if (files.isEmpty)
-              const Center(
-                child: Text('No files available yet.'),
-              )
+              const Center(child: Text('No files available yet.'))
             else
               CourseMaterialsSection(files: files),
           ],
         );
       },
+    );
+  }
+}
+
+// ================= Locked Course Content =================
+
+class _LockedCourseContent extends StatelessWidget {
+  const _LockedCourseContent();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 24,
+        vertical: 32,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 70,
+            height: 70,
+            decoration: BoxDecoration(
+              color: AppColors.primaryColor.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.lock_outline_rounded,
+              size: 36,
+              color: AppColors.primaryColor,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          const Text(
+            'Course Content Locked',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.largeTextColor,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            'Subscribe to this course to unlock all lessons, videos and materials.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              color: AppColors.largeTextColor.withValues(alpha: 0.6),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.play_circle_outline,
+                color: AppColors.primaryColor,
+                size: 22,
+              ),
+              SizedBox(width: 12),
+              Icon(
+                Icons.folder_outlined,
+                color: AppColors.primaryColor,
+                size: 22,
+              ),
+              SizedBox(width: 12),
+              Icon(
+                Icons.menu_book_outlined,
+                color: AppColors.primaryColor,
+                size: 22,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -348,9 +459,7 @@ class _WishlistHeart extends StatelessWidget {
           onPressed: () async {
             if (FirebaseAuth.instance.currentUser == null) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please log in first'),
-                ),
+                const SnackBar(content: Text('Please log in first')),
               );
               return;
             }
@@ -377,9 +486,7 @@ class _WishlistHeart extends StatelessWidget {
               debugPrint('Wishlist update error: $e');
             }
           },
-          icon: Icon(
-            saved ? Icons.favorite : Icons.favorite_border,
-          ),
+          icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
           style: IconButton.styleFrom(
             backgroundColor: Colors.white,
             foregroundColor: saved ? Colors.red : Colors.black,
@@ -410,9 +517,7 @@ class _EnrollButton extends StatelessWidget {
           onPressed: () async {
             if (FirebaseAuth.instance.currentUser == null) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please log in first'),
-                ),
+                const SnackBar(content: Text('Please log in first')),
               );
               return;
             }
@@ -427,14 +532,28 @@ class _EnrollButton extends StatelessWidget {
                 ),
               );
             } else {
-              await service.enroll(course);
+              try {
+                await service.enroll(course);
 
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('You are now enrolled!'),
-                  ),
-                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('You are now enrolled!'),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Failed to enroll. Please try again.',
+                      ),
+                    ),
+                  );
+                }
+
+                debugPrint('Enrollment error: $e');
               }
             }
           },
