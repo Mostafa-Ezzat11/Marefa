@@ -159,20 +159,6 @@ lib/
 
 ---
 
-## Screenshots
-
-<!-- Put your screenshots in docs/images and update the paths below -->
-
-| Splash | Login | Student Home |
-|---|---|---|
-| ![Splash](docs/images/splash.png) | ![Login](docs/images/login.png) | ![Home](docs/images/home.png) |
-
-| Course Player | Teacher Dashboard | Earnings |
-|---|---|---|
-| ![Player](docs/images/player.png) | ![Dashboard](docs/images/dashboard.png) | ![Earnings](docs/images/earnings.png) |
-
----
-
 ## Design System
 
 | Color | Hex | Use |
