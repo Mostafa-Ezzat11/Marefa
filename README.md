@@ -183,20 +183,6 @@ The app supports **Light and Dark** modes.
 
 ---
 
-## Team
-
-| Name | Role |
-|---|---|
-| **Mostafa Ezzat** | Team Leader |
-| Youssef Shawky | [Role] |
-| Tasbeeh Ahmed | [Role] |
-| Rania Ahmed | [Role] |
-| Doha Mohamed | [Role] |
-
-**Supervised by:** Eng. Fady Sameh
-
----
-
 ## License
 
 <!-- Choose a license, e.g. MIT, or remove this section -->
