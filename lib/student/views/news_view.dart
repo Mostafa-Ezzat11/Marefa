@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:marefa/student/models/news_article_model.dart';
 import 'package:marefa/student/services/news_api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'dart:convert';
 import 'package:marefa/constants.dart';
 
 class BusinessTechNewsView extends StatelessWidget {

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
@@ -49,7 +48,7 @@ class WithdrawalResultPage extends StatelessWidget {
                 width: 115,
                 height: 115,
                 decoration: BoxDecoration(
-                  color: resultColor.withOpacity(0.12),
+                  color: resultColor.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -62,7 +61,9 @@ class WithdrawalResultPage extends StatelessWidget {
               ),
               const SizedBox(height: 25),
               Text(
-                success ? 'Withdrawal Successful!' : 'Withdrawal Failed',
+                success
+                    ? 'Withdrawal Successful!'
+                    : 'Withdrawal Failed',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: success
@@ -165,7 +166,7 @@ class WithdrawalResultPage extends StatelessWidget {
                 onPressed: () {
                   Navigator.popUntil(
                     context,
-                        (route) => route.isFirst,
+                    (route) => route.isFirst,
                   );
                 },
               ),

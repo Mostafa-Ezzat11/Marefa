@@ -220,7 +220,9 @@ class _TeacherProfileContent extends StatelessWidget {
                 _TeacherProfileTile(
                   icon: Icons.logout,
                   title: 'Logout',
-                  iconBg: AppColors.orangeColor.withOpacity(0.12),
+                  iconBg: AppColors.orangeColor.withValues(
+                    alpha: 0.12,
+                  ),
                   color: AppColors.orangeColor,
                   showArrow: false,
                   onTap: () => showLogoutDialog(context),

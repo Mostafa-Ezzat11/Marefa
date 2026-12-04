@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
@@ -23,7 +22,8 @@ class PayoutMethodsPage extends StatefulWidget {
 
 class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
   final PayoutStorage _storage = PayoutStorage();
-  final TextEditingController _amountController = TextEditingController();
+  final TextEditingController _amountController =
+      TextEditingController();
 
   List<PayoutMethod> _methods = [];
   List<Withdrawal> _withdrawals = [];
@@ -61,8 +61,9 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
       if (!mounted) return;
 
       final methods = results[1] as List<PayoutMethod>;
-      final defaultMethods =
-      methods.where((method) => method.isDefault).toList();
+      final defaultMethods = methods
+          .where((method) => method.isDefault)
+          .toList();
 
       setState(() {
         _balance = results[0] as double;
@@ -90,9 +91,7 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
   Future<void> _addMethod() async {
     final result = await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AddPayoutMethodPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const AddPayoutMethodPage()),
     );
 
     if (result == true) _loadData();
@@ -103,7 +102,9 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete payout method?'),
-        content: Text('Remove ${method.provider} from your payout methods?'),
+        content: Text(
+          'Remove ${method.provider} from your payout methods?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -128,9 +129,9 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
       await _loadData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Delete failed: $e')));
     }
   }
 
@@ -153,7 +154,7 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
     }
 
     final method = _methods.firstWhere(
-          (item) => item.id == _selectedId,
+      (item) => item.id == _selectedId,
     );
 
     await Navigator.push(
@@ -170,9 +171,9 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _sectionTitle(String title, {Widget? action}) {
@@ -188,7 +189,7 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
             ),
           ),
         ),
-        if (action != null) action,
+        ?action,
       ],
     );
   }
@@ -217,7 +218,7 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.primaryColor.withOpacity(0.10),
+                color: AppColors.primaryColor.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(13),
               ),
               child: const Icon(
@@ -298,10 +299,11 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: (isSuccess
-                ? AppColors.primaryColor
-                : AppColors.orangeColor)
-                .withOpacity(0.12),
+            backgroundColor:
+                (isSuccess
+                        ? AppColors.primaryColor
+                        : AppColors.orangeColor)
+                    .withValues(alpha: 0.12),
             child: Icon(
               isSuccess ? Icons.check_circle_outline : Icons.history,
               color: isSuccess
@@ -362,168 +364,178 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
       ),
       body: _loading
           ? const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primaryColor,
-        ),
-      )
-          : RefreshIndicator(
-        color: AppColors.primaryColor,
-        onRefresh: _loadData,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    AppColors.primaryColor,
-                    AppColors.primaryDarkColor,
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(20),
+              child: CircularProgressIndicator(
+                color: AppColors.primaryColor,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            )
+          : RefreshIndicator(
+              color: AppColors.primaryColor,
+              onRefresh: _loadData,
+              child: ListView(
+                padding: const EdgeInsets.all(20),
                 children: [
-                  const Text(
-                    'Available Balance',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    'EGP ${_balance.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          AppColors.primaryColor,
+                          AppColors.primaryDarkColor,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Available Balance',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                        const SizedBox(height: 9),
+                        Text(
+                          'EGP ${_balance.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 25),
+
+                  _sectionTitle(
+                    'Payout Methods',
+                    action: TextButton.icon(
+                      onPressed: _addMethod,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add New'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primaryColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+
+                  if (_methods.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.borderColor,
+                        ),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(
+                            Icons.account_balance_wallet_outlined,
+                            size: 38,
+                            color: AppColors.primaryColor,
+                          ),
+                          SizedBox(height: 10),
+                          Text(
+                            'No payout methods yet',
+                            style: TextStyle(
+                              color: AppColors.largeTextColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'Add a wallet to receive your payouts.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.subTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    ..._methods.map(_methodCard),
+
+                  const SizedBox(height: 22),
+                  _sectionTitle('Withdrawal Amount'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _amountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                    decoration: InputDecoration(
+                      hintText: 'Enter amount',
+                      prefixText: 'EGP ',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.borderColor,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.borderColor,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.primaryColor,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  PrimaryButton(
+                    text: 'Continue',
+                    icon: Icons.arrow_forward_rounded,
+                    onPressed: _continueWithdrawal,
+                  ),
+                  const SizedBox(height: 25),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _sectionTitle('Withdrawal History'),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setState(
+                            () => _showHistory = !_showHistory,
+                          );
+                        },
+                        child: Text(
+                          _showHistory ? 'Hide' : 'View',
+                          style: const TextStyle(
+                            color: AppColors.primaryColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_showHistory) ...[
+                    const SizedBox(height: 10),
+                    if (_withdrawals.isEmpty)
+                      const Text(
+                        'No withdrawal history yet.',
+                        style: TextStyle(
+                          color: AppColors.subTextColor,
+                        ),
+                      )
+                    else
+                      ..._withdrawals.map(_historyCard),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 25),
-
-            _sectionTitle(
-              'Payout Methods',
-              action: TextButton.icon(
-                onPressed: _addMethod,
-                icon: const Icon(Icons.add),
-                label: const Text('Add New'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primaryColor,
-                ),
-              ),
-            ),
-            const SizedBox(height: 13),
-
-            if (_methods.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.borderColor),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet_outlined,
-                      size: 38,
-                      color: AppColors.primaryColor,
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'No payout methods yet',
-                      style: TextStyle(
-                        color: AppColors.largeTextColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'Add a wallet to receive your payouts.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.subTextColor,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              ..._methods.map(_methodCard),
-
-            const SizedBox(height: 22),
-            _sectionTitle('Withdrawal Amount'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _amountController,
-              keyboardType:
-              const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                hintText: 'Enter amount',
-                prefixText: 'EGP ',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide:
-                  const BorderSide(color: AppColors.borderColor),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide:
-                  const BorderSide(color: AppColors.borderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: AppColors.primaryColor,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 17),
-            PrimaryButton(
-              text: 'Continue',
-              icon: Icons.arrow_forward_rounded,
-              onPressed: _continueWithdrawal,
-            ),
-            const SizedBox(height: 25),
-
-            Row(
-              children: [
-                Expanded(
-                  child: _sectionTitle('Withdrawal History'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    setState(() => _showHistory = !_showHistory);
-                  },
-                  child: Text(
-                    _showHistory ? 'Hide' : 'View',
-                    style: const TextStyle(
-                      color: AppColors.primaryColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_showHistory) ...[
-              const SizedBox(height: 10),
-              if (_withdrawals.isEmpty)
-                const Text(
-                  'No withdrawal history yet.',
-                  style: TextStyle(color: AppColors.subTextColor),
-                )
-              else
-                ..._withdrawals.map(_historyCard),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

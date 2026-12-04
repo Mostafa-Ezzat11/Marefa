@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:marefa/constants.dart';
 import 'package:marefa/student/views/news_view.dart';
-import 'package:marefa/student/views/search_view.dart';
 
 class HeroBanner extends StatelessWidget {
   const HeroBanner({super.key, this.imageAsset, this.onExplore});

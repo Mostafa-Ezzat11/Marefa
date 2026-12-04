@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
@@ -10,7 +9,8 @@ class AddPayoutMethodPage extends StatefulWidget {
   const AddPayoutMethodPage({super.key});
 
   @override
-  State<AddPayoutMethodPage> createState() => _AddPayoutMethodPageState();
+  State<AddPayoutMethodPage> createState() =>
+      _AddPayoutMethodPageState();
 }
 
 class _AddPayoutMethodPageState extends State<AddPayoutMethodPage> {
@@ -126,7 +126,7 @@ class _AddPayoutMethodPageState extends State<AddPayoutMethodPage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.primaryColor.withOpacity(0.09),
+                color: AppColors.primaryColor.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: const Row(
@@ -160,7 +160,7 @@ class _AddPayoutMethodPageState extends State<AddPayoutMethodPage> {
             ),
             const SizedBox(height: 9),
             DropdownButtonFormField<String>(
-              value: _provider,
+              initialValue: _provider,
               decoration: _decoration(
                 label: '',
                 hint: 'Select wallet provider',
@@ -169,8 +169,7 @@ class _AddPayoutMethodPageState extends State<AddPayoutMethodPage> {
               items: _providers.map((provider) {
                 return DropdownMenuItem(
                   value: provider,
-                  child:
-                  Text(provider),
+                  child: Text(provider),
                 );
               }).toList(),
               onChanged: (value) {

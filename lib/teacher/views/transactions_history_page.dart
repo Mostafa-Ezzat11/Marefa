@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/withdrawal.dart';
@@ -82,9 +81,7 @@ class _TransactionsHistoryPageState
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(),
-              );
+              return const Center(child: CircularProgressIndicator());
             }
 
             if (snapshot.hasError) {
@@ -93,9 +90,7 @@ class _TransactionsHistoryPageState
                   const SizedBox(height: 120),
                   const Icon(Icons.error_outline, size: 45),
                   const SizedBox(height: 12),
-                  Center(
-                    child: Text('Error: ${snapshot.error}'),
-                  ),
+                  Center(child: Text('Error: ${snapshot.error}')),
                   Center(
                     child: TextButton(
                       onPressed: _refresh,
@@ -141,8 +136,7 @@ class _TransactionsHistoryPageState
             return ListView.separated(
               padding: const EdgeInsets.all(18),
               itemCount: withdrawals.length,
-              separatorBuilder: (_, __) =>
-              const SizedBox(height: 12),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final item = withdrawals[index];
                 final color = _statusColor(item.status);
@@ -177,7 +171,7 @@ class _TransactionsHistoryPageState
                           Expanded(
                             child: Column(
                               crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                                  CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   item.provider,

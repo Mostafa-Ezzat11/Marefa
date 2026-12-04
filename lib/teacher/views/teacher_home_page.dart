@@ -12,7 +12,6 @@ import '../widgets/section_header.dart';
 import '../widgets/stats_grid.dart';
 import 'instructor_courses_view.dart';
 
-
 class TeacherHomePage extends StatelessWidget {
   const TeacherHomePage({super.key});
 
@@ -98,14 +97,11 @@ class TeacherHomePage extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (context) =>
-                      const InstructorCoursesview(),
+                          const InstructorCoursesview(),
                     ),
                   );
                 },
-
-
               ),
-
 
               const SizedBox(height: 12),
 
@@ -133,11 +129,7 @@ class TeacherHomePage extends StatelessWidget {
 
               const SizedBox(height: 24),
 
-              SectionHeader(
-                title: 'Recent Activity',
-
-              ),
-
+              SectionHeader(title: 'Recent Activity'),
 
               const SizedBox(height: 12),
 
@@ -170,10 +162,7 @@ class TeacherHomePage extends StatelessWidget {
         const SizedBox(height: 4),
         const Text(
           'Keep inspiring. Keep teaching.',
-          style: TextStyle(
-            fontSize: 14,
-            color: Colors.black54,
-          ),
+          style: TextStyle(fontSize: 14, color: Colors.black54),
         ),
       ],
     );
@@ -184,8 +173,9 @@ class TeacherHomePage extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: _activities.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, index) => ActivityTile(item: _activities[index]),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, index) =>
+          ActivityTile(item: _activities[index]),
     );
   }
 }

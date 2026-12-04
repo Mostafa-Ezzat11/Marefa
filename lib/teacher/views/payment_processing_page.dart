@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
@@ -23,9 +22,11 @@ class PaymentProcessingPage extends StatefulWidget {
       _PaymentProcessingPageState();
 }
 
-class _PaymentProcessingPageState extends State<PaymentProcessingPage> {
+class _PaymentProcessingPageState
+    extends State<PaymentProcessingPage> {
   bool _started = false;
-  String _statusText = 'Please wait while we process your withdrawal.';
+  String _statusText =
+      'Please wait while we process your withdrawal.';
 
   @override
   void initState() {
@@ -80,9 +81,9 @@ class _PaymentProcessingPageState extends State<PaymentProcessingPage> {
         _statusText = 'Could not complete the transaction.';
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Processing error: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Processing error: $e')));
     }
   }
 
@@ -115,7 +116,9 @@ class _PaymentProcessingPageState extends State<PaymentProcessingPage> {
                   width: 125,
                   height: 125,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryColor.withOpacity(0.10),
+                    color: AppColors.primaryColor.withValues(
+                      alpha: 0.10,
+                    ),
                     shape: BoxShape.circle,
                   ),
                   child: const Padding(

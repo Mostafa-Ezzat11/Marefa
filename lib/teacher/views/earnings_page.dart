@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../constants.dart';
@@ -69,7 +68,6 @@ class _EarningsPageState extends State<EarningsPage> {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 22),
@@ -119,7 +117,7 @@ class _EarningsPageState extends State<EarningsPage> {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryDarkColor.withOpacity(0.18),
+            color: AppColors.primaryDarkColor.withValues(alpha: 0.18),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -152,7 +150,7 @@ class _EarningsPageState extends State<EarningsPage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.16),
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
@@ -245,9 +243,7 @@ class _EarningsPageState extends State<EarningsPage> {
                   onPressed: _refreshBalance,
                   child: const Text(
                     'Try Again',
-                    style: TextStyle(
-                      color: AppColors.primaryColor,
-                    ),
+                    style: TextStyle(color: AppColors.primaryColor),
                   ),
                 ),
               ],
@@ -278,12 +274,13 @@ class _EarningsPageState extends State<EarningsPage> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: 4,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisExtent: 155,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 155,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
           itemBuilder: (context, index) {
             switch (index) {
               case 0:
@@ -326,9 +323,8 @@ class _EarningsPageState extends State<EarningsPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const PayoutMethodsPage(
-          showHistoryInitially: true,
-        ),
+        builder: (_) =>
+            const PayoutMethodsPage(showHistoryInitially: true),
       ),
     );
   }
@@ -393,9 +389,7 @@ class _EarningsPageState extends State<EarningsPage> {
               label: const Text('View Withdrawal History'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primaryColor,
-                side: const BorderSide(
-                  color: AppColors.primaryColor,
-                ),
+                side: const BorderSide(color: AppColors.primaryColor),
                 minimumSize: const Size(double.infinity, 52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
