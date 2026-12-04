@@ -28,9 +28,8 @@ class _AddCourseBasicInfoviewstate extends State<AddCourseBasicInfoview> {
     'Programming',
     'Design',
     'Business',
-    'Languages',
-    'Science',
-    'Other',
+    'Marketing',
+    'Maths',
   ];
 
   String? selectedCategory;
