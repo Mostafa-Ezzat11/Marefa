@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,12 +23,12 @@ class InstructorCoursesview extends StatefulWidget {
 
 class _InstructorCoursesviewstate
     extends State<InstructorCoursesview> {
-
   int selectedTab = 0;
   bool showSearch = false;
   String searchQuery = '';
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> coursesStream;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>>
+  coursesStream;
 
   @override
   void initState() {
@@ -69,8 +68,13 @@ class _InstructorCoursesviewstate
         (e) => e.name == data['status'],
         orElse: () => CourseStatus.draft,
       ),
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate()
-          ?? DateTime.now(),
+
+      // Get course thumbnail from Firestore
+      thumbnailUrl: data['thumbnailUrl'] as String?,
+
+      createdAt:
+          (data['createdAt'] as Timestamp?)?.toDate() ??
+          DateTime.now(),
       sections: [],
     );
   }
@@ -145,11 +149,9 @@ class _InstructorCoursesviewstate
             _buildHeader(),
 
             Expanded(
-              child: StreamBuilder<
-                  QuerySnapshot<Map<String, dynamic>>>(
+              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: coursesStream,
                 builder: (context, snapshot) {
-
                   // Loading
                   if (snapshot.connectionState ==
                       ConnectionState.waiting) {
@@ -176,17 +178,22 @@ class _InstructorCoursesviewstate
 
                   // Convert Firestore documents into models
                   final courses = snapshot.data!.docs
-                      .map((document) =>
-                          courseFromFirestore(document))
+                      .map(
+                        (document) => courseFromFirestore(document),
+                      )
                       .toList();
 
                   // Filter courses
-                  final displayedCourses =
-                      getFilteredCourses(courses);
+                  final displayedCourses = getFilteredCourses(
+                    courses,
+                  );
 
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(
-                      20, 10, 20, 20,
+                      20,
+                      10,
+                      20,
+                      20,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,32 +298,27 @@ class _InstructorCoursesviewstate
   }
 
   Widget _buildAddCourseButton() {
-  return CourseActionButton(
-    text: 'Add new course',
-    icon: Icons.add,
-    onPressed: () {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) {
-            return ChangeNotifierProvider(
-              create: (context) => CourseCreationProvider(),
-              child: const AddCourseBasicInfoview(),
-            );
-          },
-        ),
-      );
-    },
-  );
-}
+    return CourseActionButton(
+      text: 'Add new course',
+      icon: Icons.add,
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) {
+              return ChangeNotifierProvider(
+                create: (context) => CourseCreationProvider(),
+                child: const AddCourseBasicInfoview(),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildTabs(List<InstructorCourseModel> courses) {
-    const tabs = [
-      'All',
-      'Published',
-      'Drafts',
-      'In review',
-    ];
+    const tabs = ['All', 'Published', 'Drafts', 'In review'];
 
     return Container(
       padding: const EdgeInsets.all(4),

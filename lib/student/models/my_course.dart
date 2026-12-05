@@ -3,7 +3,7 @@ class MyCourse {
   final String title;
   final double price;
   final bool completed;
-  final double progress; // من 0.0 لـ 1.0
+  final double progress;
 
   MyCourse({
     required this.id,
