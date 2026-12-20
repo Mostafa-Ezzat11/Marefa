@@ -1,8 +1,9 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
 import 'package:marefa/onboarding/splash_view.dart';
-
+import 'package:marefa/teacher/providers/teacher_stats_provider.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -23,13 +24,21 @@ class Marefa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        fontFamily: 'OpenSans',
-        scaffoldBackgroundColor: Colors.white,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (context) =>
+              TeacherStatsProvider()..startListening(),
+        ),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          fontFamily: 'OpenSans',
+          scaffoldBackgroundColor: Colors.white,
+        ),
+        home: SplashView(),
       ),
-      home: SplashView(),
     );
   }
 }

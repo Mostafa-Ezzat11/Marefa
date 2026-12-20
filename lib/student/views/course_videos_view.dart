@@ -120,8 +120,9 @@ class _CourseVideosViewState extends State<CourseVideosView> {
                   final id = url == null
                       ? null
                       : YoutubePlayerController.convertUrlToId(url);
-                  if (id != null)
+                  if (id != null) {
                     _controller.cueVideoById(videoId: id);
+                  }
                 }
 
                 return ListView(

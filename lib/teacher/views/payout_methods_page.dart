@@ -50,8 +50,6 @@ class _PayoutMethodsPageState extends State<PayoutMethodsPage> {
     setState(() => _loading = true);
 
     try {
-      await _storage.initializeDemoBalance();
-
       final results = await Future.wait([
         _storage.getBalance(),
         _storage.getMethods(),

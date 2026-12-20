@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -27,33 +26,34 @@ class PayoutStorage {
   CollectionReference<Map<String, dynamic>> get _withdrawalsRef =>
       _userRef.collection('withdrawals');
 
-  // إضافة الرصيد التجريبي مرة واحدة فقط
-  Future<void> initializeDemoBalance() async {
-    await _db.runTransaction((transaction) async {
-      final snapshot = await transaction.get(_userRef);
-
-      if (!snapshot.exists) {
-        throw Exception('Teacher profile was not found.');
-      }
-
-      final data = snapshot.data() ?? {};
-
-      if (data['availableBalance'] == null) {
-        transaction.update(_userRef, {
-          'availableBalance': 360.0,
-        });
-      }
-    });
-  }
-
-  // جلب الرصيد
+  // الرصيد المتاح = المبيعات المكتملة - السحوبات غير الفاشلة
   Future<double> getBalance() async {
-    await initializeDemoBalance();
+    const server = GetOptions(source: Source.server);
 
-    final snapshot = await _userRef.get();
-    final data = snapshot.data() ?? {};
+    final sales = await _userRef.collection('sales').get(server);
+    final withdrawals = await _withdrawalsRef.get(server);
 
-    return (data['availableBalance'] as num?)?.toDouble() ?? 0.0;
+    double balance = 0;
+
+    for (final doc in sales.docs) {
+      final data = doc.data();
+      final status = (data['status'] ?? '').toString().toLowerCase();
+
+      if (status == 'completed') {
+        balance += (data['amount'] as num?)?.toDouble() ?? 0;
+      }
+    }
+
+    for (final doc in withdrawals.docs) {
+      final data = doc.data();
+      final status = (data['status'] ?? '').toString().toLowerCase();
+
+      if (!['rejected', 'failed', 'cancelled'].contains(status)) {
+        balance -= (data['amount'] as num?)?.toDouble() ?? 0;
+      }
+    }
+
+    return balance < 0 ? 0.0 : balance;
   }
 
   // جلب وسائل السحب
@@ -100,12 +100,10 @@ class PayoutStorage {
         throw Exception('Teacher profile was not found.');
       }
 
-      final data = userSnapshot.data() ?? {};
+      final balance = await getBalance();
 
-      final balance =
-          (data['availableBalance'] as num?)?.toDouble() ?? 0.0;
-
-      if (amount > balance) {
+      // هامش صغير لأخطاء كسور double
+      if (amount > balance + 0.001) {
         throw Exception('Insufficient balance.');
       }
 
@@ -119,13 +117,18 @@ class PayoutStorage {
         'transactionId': '',
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+      // تعديل مستند المعلم يجبر أي طلب متزامن على إعادة حساب الرصيد
+      transaction.update(_userRef, {
+        'withdrawalCount': FieldValue.increment(1),
+      });
     });
 
     return id;
   }
 
-  // إكمال طلب السحب وتحديث الرصيد
-  // يتم خصم الرصيد عند النجاح فقط
+  // إكمال طلب السحب
+  // المبلغ محجوز من وقت الطلب، ويرجع للرصيد تلقائياً لو فشل
   Future<void> completeWithdrawal({
     required String withdrawalId,
     required bool success,
@@ -133,66 +136,34 @@ class PayoutStorage {
     required String message,
   }) async {
     final withdrawalRef = _withdrawalsRef.doc(withdrawalId);
+    final currentBalance = await getBalance();
 
     await _db.runTransaction((transaction) async {
-      // قراءة بيانات الطلب
-      final withdrawalSnapshot =
-      await transaction.get(withdrawalRef);
+      final snapshot = await transaction.get(withdrawalRef);
 
-      // قراءة بيانات المعلم
-      final userSnapshot = await transaction.get(_userRef);
-
-      if (!withdrawalSnapshot.exists || !userSnapshot.exists) {
-        throw Exception('Withdrawal or teacher profile not found.');
+      if (!snapshot.exists) {
+        throw Exception('Withdrawal not found.');
       }
 
-      final withdrawalData = withdrawalSnapshot.data()!;
+      final data = snapshot.data()!;
 
-      final currentStatus =
-          withdrawalData['status']?.toString() ?? 'Pending';
-
-      if (currentStatus != 'Pending') {
+      if ((data['status']?.toString() ?? 'Pending') != 'Pending') {
         throw Exception(
           'This withdrawal has already been processed.',
         );
       }
 
-      final amount =
-          (withdrawalData['amount'] as num?)?.toDouble() ?? 0.0;
+      final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
 
-      final userData = userSnapshot.data() ?? {};
-
-      final balance =
-          (userData['availableBalance'] as num?)?.toDouble() ?? 0.0;
-
-      if (success) {
-        if (amount <= 0 || amount > balance) {
-          throw Exception('Insufficient balance.');
-        }
-
-        final newBalance = balance - amount;
-
-        transaction.update(_userRef, {
-          'availableBalance': newBalance,
-        });
-
-        transaction.update(withdrawalRef, {
-          'status': 'Success',
-          'transactionId': transactionId,
-          'message': message,
-          'balanceAfter': newBalance,
-          'processedAt': FieldValue.serverTimestamp(),
-        });
-      } else {
-        // الفشل لا يخصم أي مبلغ
-        transaction.update(withdrawalRef, {
-          'status': 'Failed',
-          'transactionId': transactionId,
-          'message': message,
-          'balanceAfter': balance,
-          'processedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      transaction.update(withdrawalRef, {
+        'status': success ? 'Success' : 'Failed',
+        'transactionId': transactionId,
+        'message': message,
+        'balanceAfter': success
+            ? currentBalance
+            : currentBalance + amount,
+        'processedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 

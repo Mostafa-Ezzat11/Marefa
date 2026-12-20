@@ -17,7 +17,10 @@ import 'add_course_basic_info_view.dart';
 class InstructorCourseDetailsview extends StatefulWidget {
   final InstructorCourseModel course;
 
-  const InstructorCourseDetailsview({super.key, required this.course});
+  const InstructorCourseDetailsview({
+    super.key,
+    required this.course,
+  });
 
   @override
   State<InstructorCourseDetailsview> createState() =>
@@ -33,7 +36,8 @@ class InstructorCourseDetailsviewState
   bool _isEditing = false;
   bool _isMovingToDraft = false;
 
-  final CourseFirestoreService _courseService = CourseFirestoreService();
+  final CourseFirestoreService _courseService =
+      CourseFirestoreService();
 
   @override
   void initState() {
@@ -79,7 +83,10 @@ class InstructorCourseDetailsviewState
       final sectionData = sectionDoc.data();
 
       sections.add(
-        _CourseSectionData(title: sectionData['title'] ?? '', lessons: lessons),
+        _CourseSectionData(
+          title: sectionData['title'] ?? '',
+          lessons: lessons,
+        ),
       );
     }
 
@@ -102,8 +109,10 @@ class InstructorCourseDetailsviewState
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            CourseVideoView(videoUrl: lesson.videoUrl, title: lesson.title),
+        builder: (context) => CourseVideoView(
+          videoUrl: lesson.videoUrl,
+          title: lesson.title,
+        ),
       ),
     );
   }
@@ -118,14 +127,16 @@ class InstructorCourseDetailsviewState
 
     try {
       // Get the complete course with sections and lessons.
-      final fullCourse = await _courseService.getCourseById(widget.course.id);
+      final fullCourse = await _courseService.getCourseById(
+        widget.course.id,
+      );
 
       if (!mounted) return;
 
       if (fullCourse == null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Course not found.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Course not found.')),
+        );
         return;
       }
 
@@ -140,7 +151,9 @@ class InstructorCourseDetailsviewState
           builder: (context) {
             return ChangeNotifierProvider.value(
               value: courseProvider,
-              child: AddCourseBasicInfoview(initialCourse: fullCourse),
+              child: AddCourseBasicInfoview(
+                initialCourse: fullCourse,
+              ),
             );
           },
         ),
@@ -148,9 +161,9 @@ class InstructorCourseDetailsviewState
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to load course: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to load course: $e')),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -162,7 +175,8 @@ class InstructorCourseDetailsviewState
 
   // Move published course to draft
   Future<void> _moveToDraft() async {
-    if (_currentStatus != CourseStatus.published || _isMovingToDraft) {
+    if (_currentStatus != CourseStatus.published ||
+        _isMovingToDraft) {
       return;
     }
 
@@ -233,7 +247,9 @@ class InstructorCourseDetailsviewState
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Course moved to Draft successfully.')),
+        const SnackBar(
+          content: Text('Course moved to Draft successfully.'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -268,10 +284,13 @@ class InstructorCourseDetailsviewState
                 child: FutureBuilder<List<_CourseSectionData>>(
                   future: sectionsFuture,
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
+                    if (snapshot.connectionState ==
+                        ConnectionState.waiting) {
                       return const Padding(
                         padding: EdgeInsets.all(40),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(
+                          child: CircularProgressIndicator(),
+                        ),
                       );
                     }
 
@@ -285,7 +304,8 @@ class InstructorCourseDetailsviewState
 
                     final lessonsCount = sections.fold<int>(
                       0,
-                      (total, section) => total + section.lessons.length,
+                      (total, section) =>
+                          total + section.lessons.length,
                     );
 
                     return Column(
@@ -323,7 +343,10 @@ class InstructorCourseDetailsviewState
   // Header
   Widget _buildHeader(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 8,
+      ),
       child: Row(
         children: [
           IconButton(
@@ -408,7 +431,10 @@ class InstructorCourseDetailsviewState
           '${widget.course.category}  •  '
           '${_getLevelName()}  •  '
           '$lessonsCount lessons',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF85877D)),
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFF85877D),
+          ),
         ),
 
         const SizedBox(height: 12),
@@ -475,7 +501,10 @@ class InstructorCourseDetailsviewState
     required String title,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 5),
+      padding: const EdgeInsets.symmetric(
+        vertical: 17,
+        horizontal: 5,
+      ),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFEFA),
         borderRadius: BorderRadius.circular(14),
@@ -501,7 +530,10 @@ class InstructorCourseDetailsviewState
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10, color: Color(0xFF85877D)),
+            style: const TextStyle(
+              fontSize: 10,
+              color: Color(0xFF85877D),
+            ),
           ),
         ],
       ),
@@ -607,7 +639,10 @@ class InstructorCourseDetailsviewState
             ),
             child: const Text(
               'No sections or lessons added yet.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF85877D)),
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF85877D),
+              ),
             ),
           )
         else
@@ -638,7 +673,10 @@ class InstructorCourseDetailsviewState
                   if (section.lessons.isEmpty)
                     const Text(
                       'No lessons in this section.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF85877D)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF85877D),
+                      ),
                     ),
 
                   for (var lesson in section.lessons)
@@ -649,7 +687,8 @@ class InstructorCourseDetailsviewState
                         child: Row(
                           children: [
                             Icon(
-                              lesson.contentType == LessonContentType.video.name
+                              lesson.contentType ==
+                                      LessonContentType.video.name
                                   ? Icons.play_circle_outline
                                   : Icons.description_outlined,
                               color: AppColors.primaryColor,
@@ -669,7 +708,8 @@ class InstructorCourseDetailsviewState
                             ),
 
                             Text(
-                              lesson.contentType == LessonContentType.video.name
+                              lesson.contentType ==
+                                      LessonContentType.video.name
                                   ? 'Video'
                                   : 'Document',
                               style: const TextStyle(
@@ -698,17 +738,25 @@ class InstructorCourseDetailsviewState
       children: [
         CourseActionButton(
           text: _isEditing ? 'Loading Course...' : 'Edit Course',
-          icon: _isEditing ? Icons.hourglass_top : Icons.edit_outlined,
-          onPressed: _isEditing || _isMovingToDraft ? () {} : _editCourse,
+          icon: _isEditing
+              ? Icons.hourglass_top
+              : Icons.edit_outlined,
+          onPressed: _isEditing || _isMovingToDraft
+              ? () {}
+              : _editCourse,
         ),
 
         if (_currentStatus == CourseStatus.published) ...[
           const SizedBox(height: 12),
 
           CourseActionButton(
-            text: _isMovingToDraft ? 'Moving to Draft...' : 'Move to Draft',
+            text: _isMovingToDraft
+                ? 'Moving to Draft...'
+                : 'Move to Draft',
             icon: Icons.archive_outlined,
-            onPressed: _isMovingToDraft || _isEditing ? () {} : _moveToDraft,
+            onPressed: _isMovingToDraft || _isEditing
+                ? () {}
+                : _moveToDraft,
           ),
         ],
       ],

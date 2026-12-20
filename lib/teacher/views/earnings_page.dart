@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../constants.dart';
-import '../services/payout_storage.dart';
 import '../widgets/primary_button.dart';
 import 'payout_methods_page.dart';
 
@@ -13,36 +16,172 @@ class EarningsPage extends StatefulWidget {
 }
 
 class _EarningsPageState extends State<EarningsPage> {
-  final PayoutStorage _storage = PayoutStorage();
+  Future<Map<String, dynamic>>? _statsFuture;
 
-  Future<double>? _balanceFuture;
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  StreamSubscription? _coursesSub;
+  StreamSubscription? _withdrawalsSub;
+
+  String get _uid {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw Exception('User is not logged in');
+    }
+
+    return user.uid;
+  }
+
+  Query<Map<String, dynamic>> get _coursesQuery => _db
+      .collection('instructor_courses')
+      .where('instructorId', isEqualTo: _uid);
+
+  CollectionReference<Map<String, dynamic>> get _withdrawalsRef =>
+      _db.collection('users').doc(_uid).collection('withdrawals');
 
   @override
   void initState() {
     super.initState();
-    _balanceFuture = _initializeBalance();
+
+    _statsFuture = _loadEarningsStats();
+
+    if (FirebaseAuth.instance.currentUser != null) {
+      _coursesSub = _coursesQuery.snapshots().listen(
+        (_) => _refreshData(),
+        onError: (e) => debugPrint('Courses listener: $e'),
+      );
+
+      _withdrawalsSub = _withdrawalsRef.snapshots().listen(
+        (_) => _refreshData(),
+        onError: (e) => debugPrint('Withdrawals listener: $e'),
+      );
+    }
   }
 
-  Future<double> _initializeBalance() async {
-    await _storage.initializeDemoBalance();
-    return _storage.getBalance();
+  @override
+  void dispose() {
+    _coursesSub?.cancel();
+    _withdrawalsSub?.cancel();
+
+    super.dispose();
   }
 
-  Future<void> _refreshBalance() async {
-    final newFuture = _initializeBalance();
+  // ================= LOAD EARNINGS =================
 
+  Future<Map<String, dynamic>> _loadEarningsStats() async {
+    final coursesSnapshot = await _coursesQuery.get();
+    final withdrawalsSnapshot = await _withdrawalsRef.get();
+
+    double totalEarnings = 0;
+    double thisMonth = 0;
+    double pendingPayouts = 0;
+    int totalSales = 0;
+    double totalWithdrawn = 0;
+
+    final now = DateTime.now();
+
+    final monthStart = DateTime(now.year, now.month, 1);
+
+    final nextMonth = DateTime(now.year, now.month + 1, 1);
+
+    // ================= COURSES =================
+
+    for (final doc in coursesSnapshot.docs) {
+      final data = doc.data();
+
+      final isFree = (data['isFree'] as bool?) ?? false;
+
+      final price = (data['price'] as num?)?.toDouble() ?? 0.0;
+
+      final studentsCount =
+          (data['studentsCount'] as num?)?.toInt() ?? 0;
+
+      // Total students across all courses
+      totalSales += studentsCount;
+
+      // Calculate course earnings
+      if (!isFree && price > 0 && studentsCount > 0) {
+        final courseEarnings = studentsCount * price;
+
+        totalEarnings += courseEarnings;
+
+        final createdAt = data['createdAt'];
+
+        if (createdAt is Timestamp) {
+          final courseDate = createdAt.toDate();
+
+          if (!courseDate.isBefore(monthStart) &&
+              courseDate.isBefore(nextMonth)) {
+            thisMonth += courseEarnings;
+          }
+        }
+      }
+    }
+
+    // ================= WITHDRAWALS =================
+
+    for (final doc in withdrawalsSnapshot.docs) {
+      final data = doc.data();
+
+      final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
+
+      final status = (data['status'] ?? '').toString().toLowerCase();
+
+      if (status == 'pending') {
+        pendingPayouts += amount;
+      }
+
+      debugPrint(
+        'Withdrawal ${doc.id}: amount=$amount, status=$status',
+      );
+
+      if (!['rejected', 'failed', 'cancelled'].contains(status)) {
+        totalWithdrawn += amount;
+      }
+    }
+
+    // ================= AVAILABLE BALANCE =================
+
+    final balance = totalEarnings - totalWithdrawn;
+
+    return {
+      'availableBalance': balance < 0 ? 0.0 : balance,
+      'totalWithdrawn': totalWithdrawn,
+      'totalEarnings': totalEarnings,
+      'thisMonth': thisMonth,
+      'pendingPayouts': pendingPayouts,
+      'totalSales': totalSales,
+    };
+  }
+
+  // ================= REFRESH DATA =================
+
+  Future<void> _refreshData() async {
     if (!mounted) return;
 
+    final newStatsFuture = _loadEarningsStats();
+
     setState(() {
-      _balanceFuture = newFuture;
+      _statsFuture = newStatsFuture;
     });
 
     try {
-      await newFuture;
-    } catch (_) {
-      // يعرض FutureBuilder رسالة الخطأ.
+      await newStatsFuture;
+    } catch (e) {
+      debugPrint('Refresh earnings error: $e');
     }
   }
+
+  // ================= FORMAT MONEY =================
+
+  String _formatMoney(dynamic value) {
+    final amount = (value as num?)?.toDouble() ?? 0.0;
+
+    return 'EGP ${amount.toStringAsFixed(2)}';
+  }
+
+  // ================= STAT CARD =================
 
   Widget _statCard({
     required String title,
@@ -72,7 +211,9 @@ class _EarningsPageState extends State<EarningsPage> {
             ),
             child: Icon(icon, color: color, size: 22),
           ),
+
           const SizedBox(height: 12),
+
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -86,7 +227,9 @@ class _EarningsPageState extends State<EarningsPage> {
               ),
             ),
           ),
+
           const SizedBox(height: 5),
+
           Text(
             title,
             maxLines: 2,
@@ -101,7 +244,13 @@ class _EarningsPageState extends State<EarningsPage> {
     );
   }
 
-  Widget _balanceCard(double balance) {
+  // ================= BALANCE CARD =================
+
+  Widget _balanceCard(
+    double balance,
+    double totalEarnings,
+    double totalWithdrawn,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -117,7 +266,7 @@ class _EarningsPageState extends State<EarningsPage> {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryDarkColor.withValues(alpha: 0.18),
+            color: AppColors.primaryDarkColor.withOpacity(0.18),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -134,7 +283,9 @@ class _EarningsPageState extends State<EarningsPage> {
                 color: Colors.white,
                 size: 23,
               ),
+
               const SizedBox(width: 9),
+
               const Expanded(
                 child: Text(
                   'Available Balance',
@@ -144,13 +295,14 @@ class _EarningsPageState extends State<EarningsPage> {
                   ),
                 ),
               ),
+
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: Colors.white.withOpacity(0.16),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
@@ -163,7 +315,9 @@ class _EarningsPageState extends State<EarningsPage> {
               ),
             ],
           ),
+
           const SizedBox(height: 18),
+
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -176,7 +330,20 @@ class _EarningsPageState extends State<EarningsPage> {
               ),
             ),
           ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            'Earnings ${_formatMoney(totalEarnings)} - '
+            'Withdrawn ${_formatMoney(totalWithdrawn)}',
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+            ),
+          ),
+
           const SizedBox(height: 22),
+
           PrimaryButton(
             text: 'Withdraw Money',
             icon: Icons.arrow_upward_rounded,
@@ -189,7 +356,7 @@ class _EarningsPageState extends State<EarningsPage> {
               );
 
               if (mounted) {
-                await _refreshBalance();
+                await _refreshData();
               }
             },
           ),
@@ -198,9 +365,11 @@ class _EarningsPageState extends State<EarningsPage> {
     );
   }
 
+  // ================= BALANCE SECTION =================
+
   Widget _balanceSection() {
-    return FutureBuilder<double>(
-      future: _balanceFuture,
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _statsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return Container(
@@ -225,99 +394,145 @@ class _EarningsPageState extends State<EarningsPage> {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
                   Icons.error_outline,
                   color: Colors.red,
                   size: 30,
                 ),
+
                 const SizedBox(height: 10),
+
                 Text(
                   'Could not load balance:\n${snapshot.error}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.red),
                 ),
-                const SizedBox(height: 12),
+
                 TextButton(
-                  onPressed: _refreshBalance,
-                  child: const Text(
-                    'Try Again',
-                    style: TextStyle(color: AppColors.primaryColor),
-                  ),
+                  onPressed: _refreshData,
+                  child: const Text('Try Again'),
                 ),
               ],
             ),
           );
         }
 
-        return _balanceCard(snapshot.data ?? 0);
+        final stats = snapshot.data ?? <String, dynamic>{};
+
+        final balance =
+            (stats['availableBalance'] as num?)?.toDouble() ?? 0.0;
+
+        final totalEarnings =
+            (stats['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+
+        final totalWithdrawn =
+            (stats['totalWithdrawn'] as num?)?.toDouble() ?? 0.0;
+
+        return _balanceCard(balance, totalEarnings, totalWithdrawn);
       },
     );
   }
 
+  // ================= OVERVIEW SECTION =================
+
   Widget _overviewSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Overview',
-          style: TextStyle(
-            color: AppColors.largeTextColor,
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 14),
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _statsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
 
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: 4,
-          gridDelegate:
-              const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisExtent: 155,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+        if (snapshot.hasError) {
+          return Column(
+            children: [
+              const Text(
+                'Could not load earnings statistics.',
+                style: TextStyle(color: Colors.red),
               ),
-          itemBuilder: (context, index) {
-            switch (index) {
-              case 0:
-                return _statCard(
-                  title: 'Total Earnings',
-                  value: 'EGP 2,480',
-                  icon: Icons.trending_up,
-                );
 
-              case 1:
-                return _statCard(
-                  title: 'This Month',
-                  value: 'EGP 680',
-                  icon: Icons.calendar_month,
-                  iconColor: AppColors.orangeColor,
-                );
+              TextButton(
+                onPressed: _refreshData,
+                child: const Text('Try Again'),
+              ),
+            ],
+          );
+        }
 
-              case 2:
-                return _statCard(
-                  title: 'Pending Payouts',
-                  value: 'EGP 320',
-                  icon: Icons.hourglass_bottom,
-                  iconColor: AppColors.orangeColor,
-                );
+        final stats = snapshot.data ?? <String, dynamic>{};
 
-              default:
-                return _statCard(
-                  title: 'Total Sales',
-                  value: '52',
-                  icon: Icons.shopping_bag_outlined,
-                );
-            }
-          },
-        ),
-      ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Overview',
+              style: TextStyle(
+                color: AppColors.largeTextColor,
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 4,
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisExtent: 155,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
+              itemBuilder: (context, index) {
+                switch (index) {
+                  case 0:
+                    return _statCard(
+                      title: 'Total Earnings',
+                      value: _formatMoney(stats['totalEarnings']),
+                      icon: Icons.trending_up,
+                    );
+
+                  case 1:
+                    return _statCard(
+                      title: 'This Month',
+                      value: _formatMoney(stats['thisMonth']),
+                      icon: Icons.calendar_month,
+                      iconColor: AppColors.orangeColor,
+                    );
+
+                  case 2:
+                    return _statCard(
+                      title: 'Pending Payouts',
+                      value: _formatMoney(stats['pendingPayouts']),
+                      icon: Icons.hourglass_bottom,
+                      iconColor: AppColors.orangeColor,
+                    );
+
+                  default:
+                    return _statCard(
+                      title: 'Total Students',
+                      value: '${stats['totalSales'] ?? 0}',
+                      icon: Icons.people_outline,
+                    );
+                }
+              },
+            ),
+          ],
+        );
+      },
     );
   }
+
+  // ================= WITHDRAWAL HISTORY =================
 
   void _openWithdrawalHistory() {
     Navigator.push(
@@ -328,6 +543,8 @@ class _EarningsPageState extends State<EarningsPage> {
       ),
     );
   }
+
+  // ================= BUILD =================
 
   @override
   Widget build(BuildContext context) {
@@ -349,10 +566,12 @@ class _EarningsPageState extends State<EarningsPage> {
 
       body: RefreshIndicator(
         color: AppColors.primaryColor,
-        onRefresh: _refreshBalance,
+        onRefresh: _refreshData,
+
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
+
           children: [
             const Text(
               'Your earnings',

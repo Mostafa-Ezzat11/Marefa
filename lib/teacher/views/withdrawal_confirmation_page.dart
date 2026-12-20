@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -27,7 +26,6 @@ class WithdrawalConfirmationPage extends StatefulWidget {
 
 class _WithdrawalConfirmationPageState
     extends State<WithdrawalConfirmationPage> {
-
   // إنشاء نسخة من خدمة التخزين
   final PayoutStorage _payoutStorage = PayoutStorage();
 
@@ -42,11 +40,11 @@ class _WithdrawalConfirmationPageState
 
     try {
       // إنشاء طلب السحب في Firebase
-      final withdrawalId =
-      await _payoutStorage.createPendingWithdrawal(
-        amount: widget.amount,
-        method: widget.method,
-      );
+      final withdrawalId = await _payoutStorage
+          .createPendingWithdrawal(
+            amount: widget.amount,
+            method: widget.method,
+          );
 
       // تحديد نتيجة المحاكاة تلقائيًا
       // 90% نجاح و10% فشل
@@ -112,7 +110,6 @@ class _WithdrawalConfirmationPageState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-
               // Amount Card
               Container(
                 width: double.infinity,
@@ -185,9 +182,7 @@ class _WithdrawalConfirmationPageState
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.borderColor,
-                  ),
+                  border: Border.all(color: AppColors.borderColor),
                 ),
 
                 child: Column(
@@ -230,7 +225,9 @@ class _WithdrawalConfirmationPageState
               Container(
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryColor.withValues(alpha: 0.08),
+                  color: AppColors.primaryColor.withValues(
+                    alpha: 0.08,
+                  ),
                   borderRadius: BorderRadius.circular(14),
                 ),
 
@@ -248,8 +245,8 @@ class _WithdrawalConfirmationPageState
                     Expanded(
                       child: Text(
                         'Please review your withdrawal details carefully. '
-                            'Your request will be processed automatically '
-                            'after confirmation.',
+                        'Your request will be processed automatically '
+                        'after confirmation.',
                         style: TextStyle(
                           fontSize: 13,
                           height: 1.5,
@@ -298,10 +295,10 @@ class _WithdrawalConfirmationPageState
 
   // تفاصيل وسيلة السحب
   Widget _detailRow(
-      String title,
-      String value, {
-        bool isAmount = false,
-      }) {
+    String title,
+    String value, {
+    bool isAmount = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [

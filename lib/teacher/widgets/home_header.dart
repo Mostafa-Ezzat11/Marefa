@@ -18,8 +18,11 @@ class HomeHeader extends StatelessWidget {
             color: AppColors.primaryColor,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.menu_book_rounded,
-              color: Colors.white, size: 20),
+          child: const Icon(
+            Icons.menu_book_rounded,
+            color: Colors.white,
+            size: 20,
+          ),
         ),
         const SizedBox(width: 8),
         const Text(

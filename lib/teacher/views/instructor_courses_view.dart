@@ -68,10 +68,6 @@ class _InstructorCoursesviewstate
         (e) => e.name == data['status'],
         orElse: () => CourseStatus.draft,
       ),
-
-      // Get course thumbnail from Firestore
-      thumbnailUrl: data['thumbnailUrl'] as String?,
-
       createdAt:
           (data['createdAt'] as Timestamp?)?.toDate() ??
           DateTime.now(),

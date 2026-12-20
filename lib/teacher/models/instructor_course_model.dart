@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'course_enums.dart';
@@ -77,10 +76,9 @@ class InstructorCourseModel {
 
       'instructorId': instructorId,
 
-      'createdAt':
-          createdAt != null
-              ? Timestamp.fromDate(createdAt!)
-              : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
 
       'updatedAt': FieldValue.serverTimestamp(),
     };
@@ -97,9 +95,7 @@ class InstructorCourseModel {
       title: map['title'] as String,
       category: map['category'] as String,
 
-      level: CourseLevel.values.byName(
-        map['level'] as String,
-      ),
+      level: CourseLevel.values.byName(map['level'] as String),
 
       description: map['description'] as String,
 
@@ -109,23 +105,18 @@ class InstructorCourseModel {
 
       price: (map['price'] as num?)?.toDouble() ?? 0,
 
-      studentsCount:
-          (map['studentsCount'] as num?)?.toInt() ?? 0,
+      studentsCount: (map['studentsCount'] as num?)?.toInt() ?? 0,
 
-      status: CourseStatus.values.byName(
-        map['status'] as String,
-      ),
+      status: CourseStatus.values.byName(map['status'] as String),
 
       // Future use: Course thumbnail.
       thumbnailUrl: map['thumbnailUrl'] as String?,
 
       instructorId: map['instructorId'] as String?,
 
-      createdAt:
-          (map['createdAt'] as Timestamp?)?.toDate(),
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
 
-      updatedAt:
-          (map['updatedAt'] as Timestamp?)?.toDate(),
+      updatedAt: (map['updatedAt'] as Timestamp?)?.toDate(),
     );
   }
 }

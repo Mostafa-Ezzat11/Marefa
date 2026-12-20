@@ -1,11 +1,6 @@
-
 import 'dart:math';
 
-enum FakePaymentScenario {
-  success,
-  transferFailure,
-  cardDeclined,
-}
+enum FakePaymentScenario { success, transferFailure, cardDeclined }
 
 class PaymentResult {
   final bool success;
@@ -41,7 +36,8 @@ class FakePaymentGateway {
         return PaymentResult(
           success: false,
           transactionId: transactionId,
-          message: 'The transfer could not be completed. Please try again.',
+          message:
+              'The transfer could not be completed. Please try again.',
         );
 
       case FakePaymentScenario.cardDeclined:

@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/instructor_course_model.dart';
@@ -9,7 +8,7 @@ class CourseFirestoreService {
   final FirebaseFirestore _firestore;
 
   CourseFirestoreService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _coursesCollection =>
       _firestore.collection('instructor_courses');
@@ -59,7 +58,9 @@ class CourseFirestoreService {
   }
 
   // Get one course by ID
-  Future<InstructorCourseModel?> getCourseById(String courseId) async {
+  Future<InstructorCourseModel?> getCourseById(
+    String courseId,
+  ) async {
     final courseDoc = await _coursesCollection.doc(courseId).get();
 
     if (!courseDoc.exists) {
@@ -156,8 +157,9 @@ class CourseFirestoreService {
     });
 
     // Get existing sections from Firestore
-    final existingSectionsSnapshot =
-        await courseRef.collection('sections').get();
+    final existingSectionsSnapshot = await courseRef
+        .collection('sections')
+        .get();
 
     final existingSectionIds = existingSectionsSnapshot.docs
         .map((doc) => doc.id)
@@ -174,8 +176,9 @@ class CourseFirestoreService {
       if (!updatedSectionIds.contains(sectionDoc.id)) {
         // Firestore does not automatically delete subcollections.
         // Delete lessons before deleting their section.
-        final lessonsSnapshot =
-            await sectionDoc.reference.collection('lessons').get();
+        final lessonsSnapshot = await sectionDoc.reference
+            .collection('lessons')
+            .get();
 
         for (final lessonDoc in lessonsSnapshot.docs) {
           operations.add((batch) {
@@ -212,8 +215,9 @@ class CourseFirestoreService {
       });
 
       // Get existing lessons in this section
-      final existingLessonsSnapshot =
-          await sectionRef.collection('lessons').get();
+      final existingLessonsSnapshot = await sectionRef
+          .collection('lessons')
+          .get();
 
       final existingLessonIds = existingLessonsSnapshot.docs
           .map((doc) => doc.id)

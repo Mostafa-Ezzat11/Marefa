@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Withdrawal {
@@ -24,10 +23,7 @@ class Withdrawal {
     this.balanceAfter,
   });
 
-  factory Withdrawal.fromMap(
-      String id,
-      Map<String, dynamic> map,
-      ) {
+  factory Withdrawal.fromMap(String id, Map<String, dynamic> map) {
     final date = map['createdAt'];
 
     return Withdrawal(

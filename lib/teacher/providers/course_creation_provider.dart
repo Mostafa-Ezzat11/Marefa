@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/course_enums.dart';
@@ -72,10 +71,7 @@ class CourseCreationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updatePrice({
-    required bool isFree,
-    required double price,
-  }) {
+  void updatePrice({required bool isFree, required double price}) {
     this.isFree = isFree;
     this.price = isFree ? 0 : price;
 

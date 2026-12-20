@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../../constants.dart';
 
@@ -20,20 +19,20 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = isLoading
         ? const SizedBox(
-      width: 22,
-      height: 22,
-      child: CircularProgressIndicator(
-        strokeWidth: 2.5,
-        color: Colors.white,
-      ),
-    )
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: Colors.white,
+            ),
+          )
         : Text(
-      text,
-      style: const TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-    );
+            text,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          );
 
     return SizedBox(
       width: double.infinity,
@@ -54,13 +53,13 @@ class PrimaryButton extends StatelessWidget {
             : icon == null
             ? child
             : Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 21),
-            const SizedBox(width: 9),
-            child,
-          ],
-        ),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 21),
+                  const SizedBox(width: 9),
+                  child,
+                ],
+              ),
       ),
     );
   }

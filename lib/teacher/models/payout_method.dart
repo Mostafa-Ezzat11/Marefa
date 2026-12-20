@@ -1,4 +1,3 @@
-
 class PayoutMethod {
   final String id;
   final String provider;
@@ -41,14 +40,11 @@ class PayoutMethod {
     };
   }
 
-  factory PayoutMethod.fromMap(
-      String id,
-      Map<String, dynamic> map,
-      ) {
+  factory PayoutMethod.fromMap(String id, Map<String, dynamic> map) {
     final rawType = map['type']?.toString() ?? '';
     final provider =
         map['provider']?.toString() ??
-            (rawType == 'wallet' ? 'Vodafone Cash' : rawType);
+        (rawType == 'wallet' ? 'Vodafone Cash' : rawType);
 
     final phone = map['phoneNumber']?.toString() ?? '';
 

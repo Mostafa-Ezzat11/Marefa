@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../models/withdrawal.dart';
@@ -7,10 +6,7 @@ import 'withdrawal_result_page.dart';
 class WithdrawalSuccessPage extends StatelessWidget {
   final Withdrawal withdrawal;
 
-  const WithdrawalSuccessPage({
-    super.key,
-    required this.withdrawal,
-  });
+  const WithdrawalSuccessPage({super.key, required this.withdrawal});
 
   @override
   Widget build(BuildContext context) {

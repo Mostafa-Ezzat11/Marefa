@@ -32,12 +32,16 @@ class MyCoursesService {
   }
 
   /// بيسجّل الكورس. لو متسجّل قبل كده مش بيمسح التقدم.
+  /// بيسجّل الكورس. لو متسجّل قبل كده مش بيمسح التقدم.
   Future<void> enroll(Course course) async {
     final doc = _ref?.doc(course.id);
     if (doc == null) return;
     if ((await doc.get()).exists) return;
 
-    await doc.set({
+    final batch = _db.batch();
+
+    // 1. تسجيل الكورس في قائمة كورسات الطالب
+    batch.set(doc, {
       'title': course.title,
       'price': course.price,
       'completed': false,
@@ -45,6 +49,16 @@ class MyCoursesService {
       'completedLessons': <int>[],
       'enrolledAt': FieldValue.serverTimestamp(),
     });
+
+    // 2. زيادة عدد الطلاب في الكورس عند المعلم
+    final instructorCourseRef = _db
+        .collection('instructor_courses')
+        .doc(course.id);
+    batch.update(instructorCourseRef, {
+      'studentsCount': FieldValue.increment(1),
+    });
+
+    await batch.commit();
   }
 
   /// بتسجّل إن الدرس اتفتح/خلص، وتحسب الـ progress.
